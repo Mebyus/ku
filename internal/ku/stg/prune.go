@@ -145,10 +145,17 @@ func (w *swalker) walkStm(s Statement) {
 		w.walkExp(s.Exp)
 	case *DiscardExp:
 		w.walkExp(s.Exp)
+	case *Return:
+		if s.Exp != nil {
+			w.walkExp(s.Exp)
+		}
 	case *InvokeFun:
 		w.walkInvokeFun(s)
 	case *InvokeMethod:
 		w.walkInvokeMethod(s)
+	case *IfBlock:
+		w.walkExp(s.Exp)
+		w.walkBlock(&s.Body)
 	default:
 		panic(fmt.Sprintf("unexpected %T statement", s))
 	}
@@ -156,12 +163,17 @@ func (w *swalker) walkStm(s Statement) {
 
 func (w *swalker) walkExp(exp Exp) {
 	switch e := exp.(type) {
-	case *InvExp, *Integer, *String, *Boolean, *Zero:
+	case *InvExp, *Integer, *String, *Rune, *Boolean, *Zero:
 		// do nothing
 	case *SymExp:
 		w.add(e.Symbol)
 	case *TakeRef:
 		w.walkExp(e.Exp)
+	case *BinExp:
+		w.walkExp(e.A)
+		w.walkExp(e.B)
+	case *FunCall:
+		w.walkFunCall(e)
 	default:
 		panic(fmt.Sprintf("unexpected %T expression", e))
 	}
@@ -170,6 +182,13 @@ func (w *swalker) walkExp(exp Exp) {
 func (w *swalker) walkInvokeFun(f *InvokeFun) {
 	w.add(f.Symbol)
 	for _, arg := range f.Args {
+		w.walkExp(arg)
+	}
+}
+
+func (w *swalker) walkFunCall(c *FunCall) {
+	w.add(c.Symbol)
+	for _, arg := range c.Args {
 		w.walkExp(arg)
 	}
 }

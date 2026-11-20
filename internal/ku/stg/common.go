@@ -39,9 +39,11 @@ func (c *Common) bindBuiltinSymbols() {
 
 	c.bindBuiltinTypeSymbol("u8", c.Types.Known.U8)
 	c.bindBuiltinTypeSymbol("u32", c.Types.Known.U32)
+	c.bindBuiltinTypeSymbol("u64", c.Types.Known.U64)
 
 	c.bindBuiltinTypeSymbol("s32", c.Types.Known.S32)
 
+	c.bindBuiltinTypeSymbol("rune", c.Types.Known.Rune)
 	c.bindBuiltinTypeSymbol("bool", c.Types.Known.Bool)
 
 	c.bindBuiltinTypeSymbol("str", c.Types.Known.Str)

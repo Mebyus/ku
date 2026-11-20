@@ -153,7 +153,7 @@ var ktext = [...]string{
 	Alter:      ".{",
 	AlterZero:  ".{}",
 	SliceAll:   "[:]",
-	// DerefIndex:     ".[",
+	DotIndex:   ".[",
 	// BagSelect:      ".(",
 	// Insist:         ".!",
 	// Chain:          ".?",

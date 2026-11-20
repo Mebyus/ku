@@ -84,6 +84,10 @@ func (t *Type) IsStaticInteger() bool {
 	return t.IsStatic() && t.Kind == typk.Integer
 }
 
+func (t *Type) IsStaticRune() bool {
+	return t.IsStatic() && t.Kind == typk.Rune
+}
+
 func (t *Type) String() string {
 	if t.Name != "" {
 		if t.Unit == nil {
@@ -331,7 +335,7 @@ type StaticTypes struct {
 
 	String *Type
 
-	// Rune *Type
+	Rune *Type
 }
 
 func (t *StaticTypes) init() {
@@ -358,6 +362,12 @@ func (t *StaticTypes) init() {
 		Flags: TypeBuiltin | TypeStatic,
 		Kind:  typk.String,
 	}
+
+	t.Rune = &Type{
+		Name:  "<rune>",
+		Flags: TypeBuiltin | TypeStatic,
+		Kind:  typk.Rune,
+	}
 }
 
 // KnownTypes contains instances of various primitive runtime types and their derivatives
@@ -380,9 +390,11 @@ type KnownTypes struct {
 
 	U8  *Type
 	U32 *Type
+	U64 *Type
 
 	S32 *Type
 
+	Rune *Type
 	Bool *Type
 
 	Str *Type
@@ -414,10 +426,15 @@ func (t *KnownTypes) init(archPointerSize uint32) {
 		Flags: TypeBuiltin,
 		Kind:  typk.Integer,
 	}
-
 	t.U32 = &Type{
 		Size:  4,
 		Align: 4,
+		Flags: TypeBuiltin,
+		Kind:  typk.Integer,
+	}
+	t.U64 = &Type{
+		Size:  8,
+		Align: 8,
 		Flags: TypeBuiltin,
 		Kind:  typk.Integer,
 	}
@@ -429,6 +446,12 @@ func (t *KnownTypes) init(archPointerSize uint32) {
 		Kind:  typk.Integer,
 	}
 
+	t.Rune = &Type{
+		Size:  4,
+		Align: 4,
+		Flags: TypeBuiltin,
+		Kind:  typk.Rune,
+	}
 	t.Bool = &Type{
 		Size:  1,
 		Align: 1,

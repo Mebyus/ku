@@ -80,7 +80,7 @@ const (
 
 	// Float
 
-	// Rune
+	Rune
 
 	// VoidPointer
 	// VoidRef
@@ -148,7 +148,7 @@ var text = [...]string{
 	String:  "str",
 	Boolean: "bool",
 	// Float:   "float",
-	// Rune:    "rune",
+	Rune: "rune",
 
 	// ErrId: "errid",
 	// Error: "error",

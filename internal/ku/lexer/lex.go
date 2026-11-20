@@ -445,6 +445,12 @@ func (lx *Lexer) other(tok *token.Token) {
 	case '@':
 		lx.emitOneByteToken(tok, token.AtSign)
 	case '.':
+		if lx.next() == '[' {
+			lx.advance() // skip "."
+			lx.advance() // skip "["
+			tok.Kind = token.DotIndex
+			return
+		}
 		if lx.next() == '{' {
 			lx.advance() // skip "."
 			if lx.next() == '}' {

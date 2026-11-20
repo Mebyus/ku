@@ -57,7 +57,35 @@ func (g *genbuf) typ(t *stg.Type) {
 		return
 	}
 
-	panic("TODO")
+	switch t.Kind {
+	case typk.Struct:
+		g.typedefStruct(t)
+	default:
+		panic(fmt.Sprintf("TODO: %s", t))
+	}
+}
+
+func (g *genbuf) typedefStruct(t *stg.Type) {
+	s := t.Def.(*stg.Struct)
+
+	g.puts("struct {\n")
+	g.inc()
+
+	for _, f := range s.Fields {
+		g.indent()
+
+		if f.Type.Kind == typk.Array {
+			panic("TODO")
+		}
+		g.typespec(f.Type)
+		g.space()
+		g.puts(f.Name)
+
+		g.puts(";\n")
+	}
+
+	g.dec()
+	g.putb('}')
 }
 
 // get C typename for a type that has non-empty Type.Name

@@ -45,24 +45,16 @@ func (g *genbuf) node(s stg.Statement) {
 		g.invokefun(s)
 	case *stg.InvokeMethod:
 		g.invokeMethod(s)
+	case *stg.IfBlock:
+		g.ifblock(s)
 	default:
 		panic(fmt.Sprintf("unexpected %T statement", s))
 	}
 }
 
 func (g *genbuf) invokefun(f *stg.InvokeFun) {
-	g.puts(g.getName(f.Symbol))
-	if len(f.Args) == 0 {
-		g.puts("();")
-	}
-
-	g.putb('(')
-	g.exp(f.Args[0])
-	for _, arg := range f.Args[1:] {
-		g.puts(", ")
-		g.exp(arg)
-	}
-	g.puts(");")
+	g.funcall(f.Symbol, f.Args)
+	g.semi()
 }
 
 func (g *genbuf) invokeMethod(m *stg.InvokeMethod) {
@@ -89,6 +81,13 @@ func (g *genbuf) initvar(v *stg.InitVar) {
 	g.puts(" = ")
 	g.exp(v.Exp)
 	g.semi()
+}
+
+func (g *genbuf) ifblock(f *stg.IfBlock) {
+	g.puts("if (")
+	g.exp(f.Exp)
+	g.puts(") ")
+	g.block(&f.Body)
 }
 
 func (g *genbuf) ifret(f *stg.IfRet) {

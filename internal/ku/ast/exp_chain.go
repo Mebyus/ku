@@ -76,6 +76,7 @@ func (s *Select) Format(buf *fbuf.Buffer) {
 type Index struct {
 	part
 
+	// Always not nil.
 	Exp Exp
 
 	Pin sx.Pin
@@ -85,6 +86,24 @@ var _ Part = &Index{}
 
 func (x *Index) Format(buf *fbuf.Buffer) {
 	buf.Putb('[')
+	x.Exp.Format(buf)
+	buf.Putb(']')
+}
+
+// DerefIndex dereference array pointer with index.
+type DerefIndex struct {
+	part
+
+	// Always not nil.
+	Exp Exp
+
+	Pin sx.Pin
+}
+
+var _ Part = &DerefIndex{}
+
+func (x *DerefIndex) Format(buf *fbuf.Buffer) {
+	buf.Puts(".[")
 	x.Exp.Format(buf)
 	buf.Putb(']')
 }

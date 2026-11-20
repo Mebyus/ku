@@ -506,6 +506,8 @@ func (t *Typer) convertExp(c *context, exp ast.Exp) Exp {
 		return t.makeInteger(e.Pin, e.Val, uint16(e.Aux))
 	case *ast.String:
 		return t.makeString(e.Pin, e.Val)
+	case *ast.Rune:
+		return t.makeRune(e.Pin, uint32(e.Val))
 	case *ast.True:
 		return t.makeBoolean(e.Pin, true)
 	case *ast.False:

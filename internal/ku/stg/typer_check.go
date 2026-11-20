@@ -143,6 +143,22 @@ func (t *Typer) checkBinExpType(exp *BinExp) {
 		return
 	}
 
+	if at.Kind == typk.Integer && bt.IsStaticRune() {
+		switch exp.Op.Kind {
+		case bop.Add:
+			t.checkAddIntegerStaticRuneType(exp, at, bt)
+		case bop.Sub:
+			panic("TODO")
+		case bop.Equal, bop.NotEqual:
+			panic("TODO")
+		case bop.Less, bop.Greater, bop.LessOrEqual, bop.GreaterOrEqual:
+			panic("TODO")
+		default:
+			panic(fmt.Sprintf("unexpected %s operator", exp.Op.Kind))
+		}
+		return
+	}
+
 	t.report(exp.Pin(), 0, fmt.Sprintf("incompatible types %s and %s in binary expression", at, bt))
 	exp.typ = t.common.Types.Invalid
 }
@@ -235,4 +251,8 @@ func (t *Typer) checkDivIntegerType(exp *BinExp, at, bt *Type) {
 		exp.typ = at
 		return
 	}
+}
+
+func (t *Typer) checkAddIntegerStaticRuneType(exp *BinExp, at, bt *Type) {
+	exp.typ = at
 }

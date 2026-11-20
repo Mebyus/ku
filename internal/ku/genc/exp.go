@@ -23,6 +23,8 @@ func (g *genbuf) exp(exp stg.Exp) {
 		} else {
 			g.puts("false")
 		}
+	case *stg.Rune:
+		g.rune(e)
 	case *stg.String:
 		if len(e.Val) == 0 {
 			g.puts("make_str(nil, 0)")
@@ -38,6 +40,8 @@ func (g *genbuf) exp(exp stg.Exp) {
 	case *stg.TakeRef:
 		g.putb('&')
 		g.exp(e.Exp)
+	case *stg.FunCall:
+		g.funcall(e.Symbol, e.Args)
 	case *stg.BinExp:
 		g.binExp(e)
 	case *stg.SpanNum:
@@ -81,10 +85,50 @@ func (g *genbuf) binExp(exp *stg.BinExp) {
 	}
 }
 
+func (g *genbuf) funcall(s *stg.Symbol, args []stg.Exp) {
+	g.puts(g.getName(s))
+	if len(args) == 0 {
+		g.puts("()")
+	}
+
+	g.putb('(')
+	g.exp(args[0])
+	for _, arg := range args[1:] {
+		g.puts(", ")
+		g.exp(arg)
+	}
+	g.puts(")")
+}
+
+func (g *genbuf) rune(r *stg.Rune) {
+	if r.Val > 127 {
+		panic("TODO")
+	}
+
+	switch r.Val {
+	case '\n':
+		g.puts(`'\n'`)
+	case '\t':
+		g.puts(`'\t'`)
+	case '\r':
+		g.puts(`'\r'`)
+	case '\'':
+		g.puts(`'\''`)
+	default:
+		g.putb('\'')
+		g.putb(byte(r.Val))
+		g.putb('\'')
+	}
+}
+
 // returns true if binary operator b would take precedence over a and
 // that could lead to wrong order of operations inside binary expression
-// if 3 or more operands
+// with 3 or more operands
 func shouldParen(a, b bop.Kind) bool {
+	if a == b {
+		return false
+	}
+
 	// TODO: use C precedence for operators
 	ap := a.Precedence()
 	bp := b.Precedence()
@@ -94,5 +138,14 @@ func shouldParen(a, b bop.Kind) bool {
 	}
 
 	// TODO: should check for operator associativity here instead of this hack-check
+	if ap == bp {
+		switch a {
+		case bop.Add, bop.Sub, bop.Xor, bop.BitOr:
+			return false
+		default:
+			return true
+		}
+	}
+
 	return ap == bp && a != b
 }

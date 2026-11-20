@@ -131,6 +131,7 @@ const (
 
 	Address   // .&
 	Deref     // .*
+	DotIndex  // .[
 	Alter     // .{
 	AlterZero // .{}
 
