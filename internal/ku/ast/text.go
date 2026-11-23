@@ -26,10 +26,14 @@ const (
 	InvalidTokens
 )
 
-// Text represents result of parsing a single source text.
+// Text represents result of parsing a single source text (which
+// usually comes from text file).
 //
-// Contains all top-level nodes organized into lists of each type.
+// Contains all unit-level nodes organized into lists of each type.
 type Text struct {
+	// List of unit control blocks inside this text.
+	Unit []Unit
+
 	Imports []Import
 
 	Funs []Fun
@@ -38,6 +42,7 @@ type Text struct {
 
 	Methods []Method
 
+	// List of custom types definitions inside this text.
 	Types []Type
 
 	Consts []Const
@@ -74,6 +79,11 @@ func (t *Text) AddConst(c Const) {
 }
 
 func (t *Text) Format(buf *fbuf.Buffer) {
+	for _, u := range t.Unit {
+		u.Format(buf)
+		buf.Line()
+	}
+
 	for _, c := range t.Consts {
 		c.Format(buf)
 		buf.Line()
@@ -81,6 +91,11 @@ func (t *Text) Format(buf *fbuf.Buffer) {
 
 	for _, f := range t.Funs {
 		f.Format(buf)
+		buf.Line()
+	}
+
+	for _, m := range t.Methods {
+		m.Format(buf)
 		buf.Line()
 	}
 }

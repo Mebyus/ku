@@ -97,10 +97,16 @@ func (t *Type) String() string {
 	}
 
 	switch t.Kind {
+	case typk.Invalid:
+		return "<|inv|>"
 	case typk.Span:
 		return "[]" + t.Def.(*Span).Type.String()
 	case typk.Ref:
 		return "&" + t.Def.(*Ref).Type.String()
+	case typk.Array:
+		a := t.Def.(*Array)
+		// TODO: print array size
+		return "[?]" + a.Type.String()
 	default:
 		panic(fmt.Sprintf("unexpected kind (=%d)", t.Kind))
 	}
@@ -292,6 +298,9 @@ type TypeIndex struct {
 	// Maps type referred by array pointer to corresponding array pointer type.
 	ArrayPointers map[ /* type referred by pointer */ *Type]*Type
 
+	// Maps type referred by array ref to corresponding array ref type.
+	ArrayRefs map[ /* type referred by pointer */ *Type]*Type
+
 	// Maps span element type to the corresponding span type.
 	Spans map[ /* span element type */ *Type]*Type
 
@@ -317,10 +326,11 @@ func (x *TypeIndex) init(archPointerSize uint32) {
 	x.Invalid = &Type{Kind: typk.Invalid}
 
 	x.Refs = make(map[*Type]*Type)
-	x.ArrayPointers = make(map[*Type]*Type)
 	x.Spans = make(map[*Type]*Type)
 	x.Arrays = make(map[Array]*Type)
 	x.Structs = make(map[string][]*Type)
+	x.ArrayRefs = make(map[*Type]*Type)
+	x.ArrayPointers = make(map[*Type]*Type)
 }
 
 // StaticTypes contains instances of various predefined (builtin) static types.
@@ -493,7 +503,22 @@ func (x *TypeIndex) getArrayPointer(t *Type) *Type {
 		Align: x.ArchPointerSize,
 		Kind:  typk.ArrayPointer,
 	}
-	x.Refs[t] = typ
+	x.ArrayPointers[t] = typ
+	return typ
+}
+
+func (x *TypeIndex) getArrayRef(t *Type) *Type {
+	typ, ok := x.ArrayRefs[t]
+	if ok {
+		return typ
+	}
+	typ = &Type{
+		Def:   &Ref{Type: t},
+		Size:  x.ArchPointerSize,
+		Align: x.ArchPointerSize,
+		Kind:  typk.ArrayRef,
+	}
+	x.ArrayRefs[t] = typ
 	return typ
 }
 

@@ -48,7 +48,7 @@ type Symbol struct {
 	// After indexing phase this field contains corresponding AST node index
 	// for nodes inside unit scope.
 	//
-	// For builtin generic function contains its kind.
+	// For builtin generic/polymorphic function contains its kind.
 	Aux uint32
 
 	// number of read uses

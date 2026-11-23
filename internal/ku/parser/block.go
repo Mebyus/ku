@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/mebyus/ku/internal/ku/ast"
+	"github.com/mebyus/ku/internal/ku/enums/aop"
 	"github.com/mebyus/ku/internal/ku/token"
 )
 
@@ -257,22 +258,18 @@ func (p *Parser) AssignOrInvoke() (ast.Statement, ss) {
 		}, 0
 	}
 
-	if p.peek.Kind == token.Assign {
-		p.advance() // skip "="
+	op, ok := aop.FromToken(p.peek.Kind)
+	if ok {
+		pin := p.peek.Pin
+		p.advance() // skip assign operator
 
+		var exp ast.Exp
+		var s ss
 		if p.peek.Kind == token.Semicolon {
 			p.report(p.peek.Pin, 0, "empty expression in assignment")
-			exp := &ast.InvExp{Pin: p.peek.Pin}
-			p.advance() // skip ";"
-			return &ast.Assign{
-				Target: c,
-				Exp:    exp,
-			}, 0
-		}
-
-		exp, s := p.Exp()
-		if s != 0 {
-			return &ast.Assign{Target: c, Exp: exp}, s
+			exp = &ast.InvExp{Pin: p.peek.Pin}
+		} else {
+			exp, s = p.Exp()
 		}
 
 		if p.peek.Kind != token.Semicolon {
@@ -281,35 +278,24 @@ func (p *Parser) AssignOrInvoke() (ast.Statement, ss) {
 			p.advance() // skip ";"
 		}
 
-		return &ast.Assign{
-			Target: c,
-			Exp:    exp,
-		}, 0
+		switch op {
+		case aop.Simple:
+			return &ast.Assign{
+				Target: c,
+				Exp:    exp,
+			}, s
+		case aop.Walrus:
+			panic("TODO")
+		default:
+			return &ast.Mutate{
+				Target: c,
+				Exp:    exp,
+				Op:     aop.Op{Kind: op, Pin: pin},
+			}, s
+		}
 	}
 
 	panic(fmt.Sprintf("TODO: token %s", &p.peek))
-
-	_ = c.(*ast.Chain).Last()
-	// panic("stub")
-	// left, s := p.Exp()
-	// if s != 0 {
-	// 	return nil, s
-	// }
-
-	// switch p.peek.Kind {
-	// case token.Walrus:
-	// 	p.advance() // skip ":="
-	// 	exp, s := p.Exp()
-	// 	if s != 0 {
-	// 		// return
-	// 	}
-	// case token.Assign:
-	// 	panic("stub")
-	// default:
-	// 	p.report(p.peek.Pin, fmt.Sprintf("expected call or assign operator, found %s token instead", &p.peek))
-	// 	return nil, ssNode
-	// }
-	return nil, 0
 }
 
 func (p *Parser) If() (ast.Statement, ss) {

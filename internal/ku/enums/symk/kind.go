@@ -38,8 +38,8 @@ const (
 
 	// Alias
 
-	// // Builtin generic function.
-	// BgenFun
+	// Builtin generic or/and polymorphic function.
+	PolyFun
 
 	// BgenFunInst
 

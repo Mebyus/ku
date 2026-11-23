@@ -2,6 +2,7 @@ package stg
 
 import (
 	"github.com/mebyus/ku/internal/ku/builder/kub"
+	"github.com/mebyus/ku/internal/ku/enums/pfun"
 	"github.com/mebyus/ku/internal/ku/enums/symk"
 	"github.com/mebyus/ku/internal/ku/sx"
 )
@@ -52,6 +53,14 @@ func (c *Common) bindBuiltinSymbols() {
 		// TODO: do we need to fill params here?
 		Inputs: []*Type{c.Types.Known.Str},
 	})
+
+	c.bindBuiltinPolyFunSymbol("abs", pfun.Abs)
+	c.bindBuiltinPolyFunSymbol("min", pfun.Min)
+	c.bindBuiltinPolyFunSymbol("max", pfun.Max)
+	c.bindBuiltinPolyFunSymbol("clamp", pfun.Clamp)
+	c.bindBuiltinPolyFunSymbol("copy", pfun.Copy)
+	c.bindBuiltinPolyFunSymbol("rev_copy", pfun.RevCopy)
+	c.bindBuiltinPolyFunSymbol("clear", pfun.Clear)
 }
 
 func (c *Common) bindBuiltinTypeSymbol(name string, t *Type) {
@@ -75,6 +84,16 @@ func (c *Common) bindBuiltinFunStubSymbol(name string, def *FunDef) {
 		Kind:  symk.Fun,
 		Flags: SymbolBuiltin | SymbolStub,
 		Def:   def,
+	}
+	c.Global.Bind(s)
+}
+
+func (c *Common) bindBuiltinPolyFunSymbol(name string, k pfun.Kind) {
+	s := &Symbol{
+		Name:  name,
+		Kind:  symk.PolyFun,
+		Flags: SymbolBuiltin,
+		Aux:   uint32(k),
 	}
 	c.Global.Bind(s)
 }

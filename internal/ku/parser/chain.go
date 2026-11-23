@@ -51,7 +51,7 @@ func (p *Parser) Chain() (ast.Operand, ss) {
 				pin := p.peek.Pin
 				name := p.peek.Data
 				p.advance() // skip select name
-				chain.Parts = append(chain.Parts, &ast.Select{
+				chain.Add(&ast.Select{
 					Name: name,
 					Pin:  pin,
 				})
@@ -62,22 +62,18 @@ func (p *Parser) Chain() (ast.Operand, ss) {
 		case token.LeftParen:
 			pin := p.peek.Pin
 			args, s := p.args()
-			if s != 0 {
-				// return &ast.InvExp{Error: }, 0
-				panic("stub")
-			}
 			if len(chain.Parts) == 0 {
 				return &ast.SymCall{
 					Args: args,
 					Name: chain.Name,
 					Pin:  chain.Pin,
-				}, 0
+				}, s
 			}
 			return &ast.Call{
 				Args:  args,
 				Chain: chain,
 				Pin:   pin,
-			}, 0
+			}, s
 		case token.LeftSquare:
 			pin := p.peek.Pin
 			x, s := p.index()
@@ -88,7 +84,25 @@ func (p *Parser) Chain() (ast.Operand, ss) {
 				// TODO: should return finished expression here
 				panic("stub")
 			}
-			chain.Parts = append(chain.Parts, &ast.Index{
+			chain.Add(&ast.Index{
+				Pin: pin,
+				Exp: x.a,
+			})
+		case token.DotIndex:
+			pin := p.peek.Pin
+			x, s := p.index()
+			if s != 0 {
+				panic("TODO")
+			}
+			if x.slice {
+				return &ast.SliceRef{
+					Chain: chain,
+					A:     x.a,
+					B:     x.b,
+					Pin:   pin,
+				}, 0
+			}
+			chain.Add(&ast.DerefIndex{
 				Pin: pin,
 				Exp: x.a,
 			})
@@ -143,21 +157,38 @@ type indexlike struct {
 }
 
 func (p *Parser) index() (indexlike, ss) {
-	p.advance() // skip "["
-	if p.peek.Kind == token.Colon {
-		// TODO: parse slice
-		panic("stub")
-	}
+	p.advance() // skip "[" or ".["
 
-	exp, s := p.Exp()
-	if s != 0 {
-		return indexlike{}, s
+	var a ast.Exp
+	var b ast.Exp
+	var s ss
+	var slice bool
+	if p.peek.Kind != token.Colon {
+		a, s = p.Exp()
+		if s != 0 {
+			return indexlike{}, s
+		}
+	}
+	if p.peek.Kind == token.Colon {
+		p.advance() // skip ":"
+
+		slice = true
+		b, s = p.Exp()
+		if s != 0 {
+			return indexlike{}, s
+		}
 	}
 
 	if p.peek.Kind != token.RightSquare {
-		return indexlike{}, ssNode
+		// TODO: possibly missing ":", try to parse slice end expression?
+		p.report(p.peek.Pin, 0, "missing \"]\" after index or slice expression")
+	} else {
+		p.advance() // "]"
 	}
-	p.advance() // skip "]"
 
-	return indexlike{a: exp}, 0
+	return indexlike{
+		a:     a,
+		b:     b,
+		slice: slice,
+	}, 0
 }

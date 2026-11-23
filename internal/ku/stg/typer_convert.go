@@ -167,14 +167,16 @@ func (t *Typer) convertNode(c *Scope, s ast.Statement) (Statement, nodestat) {
 		return t.convertAssignDiscard(c, s)
 	case *ast.Assign:
 		return t.convertAssign(c, s)
+	case *ast.Mutate:
+		return t.convertMutate(c, s)
 	case *ast.InvokeSymbol:
 		return t.convertInvokeSymbol(c, s)
 	case *ast.Invoke:
 		return t.convertInvoke(c, s)
 	// case ast.DeferCall:
 	// 	return t.translateDeferCall(s)
-	// case ast.Loop:
-	// 	return t.translateLoop(s)
+	case *ast.Loop:
+		return t.convertLoop(c, s)
 	case *ast.While:
 		return t.convertWhile(c, s)
 	// case ast.ForRange:
@@ -307,6 +309,41 @@ func (t *Typer) convertConst(s *Scope, c *ast.Const) Statement {
 	return nil
 }
 
+func (t *Typer) convertMutate(s *Scope, m *ast.Mutate) (Statement, nodestat) {
+	target := t.convertExp(&context{scope: s, wuse: true}, m.Target)
+	if !target.Target() {
+		t.report(target.Pin(), 0, "cannot mutate expression of this form")
+	}
+
+	exp := t.convertExp(&context{scope: s}, m.Exp)
+
+	// determine if target has integer-like type to be mutated
+	// by assign operator
+	typ := target.Type()
+	switch typ.Kind {
+	case typk.Integer:
+		// continue execution
+	case typk.Custom:
+		ct := typ.Def.(*Custom).Type
+		if ct.Kind != typk.Integer {
+			t.report(target.Pin(), 0, fmt.Sprintf("cannot mutate non-integer %s (%s) expression with \"%s\" operator", typ, ct, m.Op.Kind))
+		}
+	case typk.Invalid:
+		// already reported earlier
+		// continue execution
+	default:
+		t.report(target.Pin(), 0, fmt.Sprintf("cannot mutate non-integer %s expression with \"%s\" operator", typ, m.Op.Kind))
+	}
+
+	t.checkAssignType(target.Type(), exp)
+
+	return &Mutate{
+		Target: target,
+		Exp:    exp,
+		Op:     m.Op,
+	}, nodestat{}
+}
+
 func (t *Typer) convertAssign(s *Scope, c *ast.Assign) (Statement, nodestat) {
 	target := t.convertExp(&context{scope: s, wuse: true}, c.Target)
 	if !target.Target() {
@@ -354,6 +391,13 @@ func (t *Typer) convertAssignDiscard(s *Scope, c *ast.AssignDiscard) (Statement,
 		pin: c.Pin,
 		Exp: exp,
 	}, nodestat{}
+}
+
+func (t *Typer) convertLoop(s *Scope, loop *ast.Loop) (Statement, nodestat) {
+	l := Loop{pin: loop.Pin}
+	l.Body.Scope.Init(scok.Loop, s)
+	t.convertBlock(&l.Body, &loop.Body)
+	return &l, nodestat{}
 }
 
 func (t *Typer) convertWhile(s *Scope, while *ast.While) (Statement, nodestat) {
@@ -516,6 +560,8 @@ func (t *Typer) convertExp(c *context, exp ast.Exp) Exp {
 		return t.convertSymExp(c, e)
 	case *ast.SymZero:
 		return t.convertSymZeroExp(c, e)
+	case *ast.Cast:
+		return t.convertCast(c, e)
 	case *ast.Chain:
 		return t.convertChain(c, e)
 	case *ast.SliceAll:
@@ -706,6 +752,18 @@ func (t *Typer) convertSymCall(c *context, exp *ast.SymCall) Exp {
 	}
 }
 
+func (t *Typer) convertCast(c *context, exp *ast.Cast) Exp {
+	typ := t.LookupType(c.scope, exp.Type)
+	e := t.convertExp(c, exp.Exp)
+	t.checkCast(typ, e)
+
+	return &Cast{
+		pin: exp.Pin,
+		typ: typ,
+		Exp: e,
+	}
+}
+
 func (t *Typer) convertSymZeroExp(c *context, exp *ast.SymZero) Exp {
 	name := exp.Name
 	pin := exp.Pin
@@ -835,8 +893,51 @@ func (t *Typer) applyChainPart(c *context, exp Exp, part ast.Part) Exp {
 		return t.applySelect(c, exp, p)
 	case *ast.Index:
 		return t.applyIndex(c, exp, p)
+	case *ast.DerefIndex:
+		return t.applyDerefIndex(c, exp, p)
 	default:
 		panic(fmt.Sprintf("unexpected %T part", p))
+	}
+}
+
+func (t *Typer) applyDerefIndex(c *context, exp Exp, x *ast.DerefIndex) Exp {
+	index := t.convertExp(c, x.Exp)
+	xtyp := index.Type()
+
+	if xtyp.IsInvalid() {
+		index = t.makeInvExp(index.Pin())
+	} else if xtyp.Kind != typk.Integer {
+		t.report(index.Pin(), 0, fmt.Sprintf("cannot use %s expression as index", xtyp))
+		index = t.makeInvExp(index.Pin())
+	}
+
+	if xtyp.IsStaticInteger() {
+		n := exp.(*Integer)
+		if n.Negative() {
+			t.report(index.Pin(), 0, fmt.Sprintf("negative number (= %s) used as index", n))
+			index = t.makeInvExp(index.Pin())
+		}
+	}
+
+	typ := exp.Type()
+	switch typ.Kind {
+	case typk.ArrayRef:
+		// continue execution
+	case typk.ArrayPointer:
+		t.report(x.Pin, 0, fmt.Sprintf("index into array pointer %s which is possibly nil", typ))
+	case typk.Invalid:
+		return t.makeInvExp(x.Pin)
+	default:
+		t.report(x.Pin, 0, fmt.Sprintf("cannot deref index into %s expression", typ))
+		return t.makeInvExp(x.Pin)
+	}
+
+	elem := typ.Def.(*Ref).Type
+	return &DerefIndex{
+		pin:   x.Pin,
+		typ:   elem,
+		Exp:   exp,
+		Index: index,
 	}
 }
 
@@ -853,8 +954,8 @@ func (t *Typer) applyIndex(c *context, exp Exp, x *ast.Index) Exp {
 
 	if xtyp.IsStaticInteger() {
 		n := exp.(*Integer)
-		if n.Neg && n.Val != 0 {
-			t.report(index.Pin(), 0, fmt.Sprintf("negative number (-%d) used as index", n.Val))
+		if n.Negative() {
+			t.report(index.Pin(), 0, fmt.Sprintf("negative number (= %s) used as index", n))
 			index = t.makeInvExp(index.Pin())
 		}
 	}
@@ -869,7 +970,7 @@ func (t *Typer) applyIndex(c *context, exp Exp, x *ast.Index) Exp {
 			Index: index,
 		}
 	case typk.Array:
-		return &IndexSpan{
+		return &IndexArray{
 			pin:   x.Pin,
 			typ:   typ.Def.(*Array).Type,
 			Exp:   exp,
@@ -886,13 +987,28 @@ func (t *Typer) applyIndex(c *context, exp Exp, x *ast.Index) Exp {
 func (t *Typer) applySelect(c *context, exp Exp, s *ast.Select) Exp {
 	typ := exp.Type()
 	switch typ.Kind {
+	case typk.Array:
+		switch s.Name {
+		case "num":
+			panic("TODO")
+		case "ptr":
+			def := typ.Def.(*Array)
+			return &SelectArrayRef{
+				pin: s.Pin,
+				typ: t.common.Types.getArrayRef(def.Type),
+				Exp: exp,
+			}
+		default:
+			t.report(s.Pin, 0, fmt.Sprintf("array type %s does not have \"%s\" field", typ, s.Name))
+			return t.makeInvExp(s.Pin)
+		}
 	case typk.Span:
 		switch s.Name {
 		case "num":
 			return &SpanNum{
 				pin: s.Pin,
 				Exp: exp,
-				typ: t.common.Types.Known.Uint,
+				typ: t.common.Types.Known.Int,
 			}
 		case "ptr":
 			panic("stub")

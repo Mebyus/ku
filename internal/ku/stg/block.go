@@ -130,24 +130,6 @@ func (f *Branch) Pin() sx.Pin {
 	return f.pin
 }
 
-// While represents conditional loop statement.
-type While struct {
-	stm
-
-	Body Block
-
-	// Loop condition. Always not nil.
-	Exp Exp
-
-	pin sx.Pin
-}
-
-var _ Statement = &While{}
-
-func (w *While) Pin() sx.Pin {
-	return w.pin
-}
-
 // InitVar represents statement that assigns initial
 // value to variable or carrier.
 type InitVar struct {
@@ -160,37 +142,6 @@ type InitVar struct {
 }
 
 func (c *InitVar) Pin() sx.Pin {
-	return c.Symbol.Pin
-}
-
-type Assign struct {
-	stm
-
-	// Always not nil.
-	Target Exp
-
-	// Always not nil.
-	Exp Exp
-}
-
-var _ Statement = &Assign{}
-
-func (a *Assign) Pin() sx.Pin {
-	return a.Target.Pin()
-}
-
-// AssignVar represents statement that changes value of
-// variable or carrier.
-type AssignVar struct {
-	stm
-
-	Symbol *Symbol
-
-	// Assigned value expression. Always not nil.
-	Exp Exp
-}
-
-func (c *AssignVar) Pin() sx.Pin {
 	return c.Symbol.Pin
 }
 

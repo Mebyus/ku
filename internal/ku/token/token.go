@@ -107,10 +107,17 @@ const (
 	Exclam    // !
 	Ampersand // &
 	Pipe      // |
+	Percent   // %
 
 	Under  // _
 	Assign // =
 	Walrus // :=
+
+	AddAssign // +=
+	SubAssign // -=
+	MulAssign // *=
+	DivAssign // /=
+	RemAssign // %=
 
 	Equal          // ==
 	NotEqual       // !=
@@ -140,6 +147,9 @@ const (
 
 	HashSquare // #[
 
+	Pin  // #pin
+	Unit // #unit
+
 	// start of keyword Kinds
 	// used by some formatting functions
 	_keystart
@@ -160,6 +170,9 @@ const (
 	Return
 	Goto
 	For
+
+	Cast
+	Must
 
 	True
 	False

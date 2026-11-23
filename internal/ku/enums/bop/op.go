@@ -150,8 +150,8 @@ func FromToken(t token.Kind) (Kind, bool) {
 		k = Mul
 	case token.Slash:
 		k = Div
-	// case token.Percent:
-	// 	k = Mod
+	case token.Percent:
+		k = Mod
 	// case token.Caret:
 	// 	k = Xor
 	case token.Ampersand:

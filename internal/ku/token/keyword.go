@@ -15,6 +15,8 @@ var kw = map[string]Kind{
 	"goto":   Goto,
 	"struct": Struct,
 	"union":  Union,
+	"cast":   Cast,
+	"must":   Must,
 	"true":   True,
 	"false":  False,
 	"nil":    Nil,

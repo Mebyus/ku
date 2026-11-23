@@ -108,9 +108,13 @@ const (
 
 	// Pointer to continuous region of memory holding
 	// variable number of elements of another type.
+	//
+	// Can have nil value.
 	ArrayPointer
 
-	// ArrayRef
+	// Non-nil pointer to continuous region of memory
+	// holding variable number of elements of another type.
+	ArrayRef
 
 	// Types of symbols, created by importing other unit
 	//
@@ -166,7 +170,7 @@ var text = [...]string{
 	Pointer: "pointer",
 	// VoidPointer:  "void pointer",
 	ArrayPointer: "array pointer",
-	// ArrayRef:     "array ref",
+	ArrayRef:     "array ref",
 
 	// Import: "import",
 }

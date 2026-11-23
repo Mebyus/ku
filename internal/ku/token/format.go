@@ -116,11 +116,11 @@ var ktext = [...]string{
 	GreaterOrEqual: ">=",
 	RightArrow:     "=>",
 	Walrus:         ":=",
-	// AddAssign:      "+=",
-	// SubAssign:      "-=",
-	// MulAssign:      "*=",
-	// DivAssign:      "/=",
-	// RemAssign:      "%=",
+	AddAssign:      "+=",
+	SubAssign:      "-=",
+	MulAssign:      "*=",
+	DivAssign:      "/=",
+	RemAssign:      "%=",
 	// AndAssign:      "&=",
 	// OrAssign:       "|=",
 	Pipe: "|",
@@ -134,10 +134,10 @@ var ktext = [...]string{
 	Semicolon: ";",
 	Asterisk:  "*",
 	// Quest:          "?",
-	Ampersand: "&",
-	Exclam:    "!",
-	Slash:     "/",
-	// Percent:        "%",
+	Ampersand:   "&",
+	Exclam:      "!",
+	Slash:       "/",
+	Percent:     "%",
 	Period:      ".",
 	Comma:       ",",
 	LeftAngle:   "<",
@@ -163,6 +163,11 @@ var ktext = [...]string{
 	// ArrayRef:       "[&]",
 	// CapBuf:         "[^]",
 
+	// Compiler/build directives
+
+	Pin:  "#pin",
+	Unit: "#unit",
+
 	// Keywords
 
 	Import: "import",
@@ -179,6 +184,11 @@ var ktext = [...]string{
 	Struct: "struct",
 	Pub:    "pub",
 	Zone:   "zone",
+
+	// Function-like keywords
+
+	Cast: "cast",
+	Must: "must",
 
 	// Special literals
 

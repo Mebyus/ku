@@ -87,6 +87,8 @@ func (p *Parser) operand() (ast.Operand, ss) {
 			Pin: tok.Pin,
 			Val: tok.Val,
 		}, 0
+	case token.Cast:
+		return p.Cast()
 	case token.Word:
 		return p.Chain()
 	case token.LeftParen:

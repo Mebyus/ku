@@ -5,7 +5,7 @@ import (
 	"github.com/mebyus/ku/internal/ku/sx"
 )
 
-// Loop represents a loop with no condition.
+// Loop represents a for loop with no condition.
 //
 // Formal definition:
 //

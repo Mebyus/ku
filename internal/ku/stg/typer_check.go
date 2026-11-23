@@ -7,6 +7,25 @@ import (
 	"github.com/mebyus/ku/internal/ku/enums/typk"
 )
 
+func (t *Typer) checkCast(target *Type, exp Exp) {
+	typ := exp.Type()
+
+	if target.IsInvalid() || typ.IsInvalid() {
+		return
+	}
+	if target == typ {
+		// TODO: should be a warning
+		t.report(exp.Pin(), 0, fmt.Sprintf("redundant type cast from %s", typ))
+		return
+	}
+
+	if target.Kind == typk.Integer && typ.Kind == typk.Integer {
+		return
+	}
+
+	t.report(exp.Pin(), 0, fmt.Sprintf("cannot cast from %s to %s", typ, target))
+}
+
 func (t *Typer) checkReturnType(rt *Type, exp Exp) {
 	et := exp.Type()
 	if et == rt {
@@ -133,6 +152,8 @@ func (t *Typer) checkBinExpType(exp *BinExp) {
 			t.checkMulIntegerType(exp, at, bt)
 		case bop.Div:
 			t.checkDivIntegerType(exp, at, bt)
+		case bop.Mod:
+			t.checkModIntegerType(exp, at, bt)
 		case bop.Equal, bop.NotEqual:
 			t.checkEqualityIntegerType(exp, at, bt)
 		case bop.Less, bop.Greater, bop.LessOrEqual, bop.GreaterOrEqual:
@@ -206,6 +227,8 @@ func (t *Typer) checkAddIntegerType(exp *BinExp, at, bt *Type) {
 		t.report(exp.Op.Pin, 0, fmt.Sprintf("cannot add integers of different size (%s and %s)", at, bt))
 		return
 	}
+
+	t.report(exp.Op.Pin, 0, fmt.Sprintf("integer addition on incompatible types (%s and %s)", at, bt))
 }
 
 func (t *Typer) checkSubIntegerType(exp *BinExp, at, bt *Type) {
@@ -221,6 +244,8 @@ func (t *Typer) checkSubIntegerType(exp *BinExp, at, bt *Type) {
 		exp.typ = at
 		return
 	}
+
+	t.report(exp.Op.Pin, 0, fmt.Sprintf("integer subtraction on incompatible types (%s and %s)", at, bt))
 }
 
 func (t *Typer) checkMulIntegerType(exp *BinExp, at, bt *Type) {
@@ -236,6 +261,8 @@ func (t *Typer) checkMulIntegerType(exp *BinExp, at, bt *Type) {
 		exp.typ = at
 		return
 	}
+
+	t.report(exp.Op.Pin, 0, fmt.Sprintf("integer multiplication on incompatible types (%s and %s)", at, bt))
 }
 
 func (t *Typer) checkDivIntegerType(exp *BinExp, at, bt *Type) {
@@ -251,6 +278,25 @@ func (t *Typer) checkDivIntegerType(exp *BinExp, at, bt *Type) {
 		exp.typ = at
 		return
 	}
+
+	t.report(exp.Op.Pin, 0, fmt.Sprintf("integer division on incompatible types (%s and %s)", at, bt))
+}
+
+func (t *Typer) checkModIntegerType(exp *BinExp, at, bt *Type) {
+	if at == bt {
+		exp.typ = at
+		return
+	}
+	if at.IsStatic() {
+		exp.typ = bt
+		return
+	}
+	if bt.IsStatic() {
+		exp.typ = at
+		return
+	}
+
+	t.report(exp.Op.Pin, 0, fmt.Sprintf("modulo division on incompatible types (%s and %s)", at, bt))
 }
 
 func (t *Typer) checkAddIntegerStaticRuneType(exp *BinExp, at, bt *Type) {

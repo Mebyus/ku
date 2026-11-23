@@ -34,6 +34,10 @@ func (c *Chain) Last() Part {
 	return c.Parts[n-1]
 }
 
+func (c *Chain) Add(p Part) {
+	c.Parts = append(c.Parts, p)
+}
+
 type Part interface {
 	// Discriminator method for interface implementations.
 	// Only serves as a trick to enhance Go typechecking in

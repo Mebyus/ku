@@ -95,3 +95,35 @@ func (m *BoundMethod) Type() *Type {
 func (m *BoundMethod) Target() bool {
 	return false
 }
+
+// SelectArrayRef select a pointer to array elements.
+// Results in ArrayRef type.
+//
+// In source code happens via ".ptr" construct on array types.
+type SelectArrayRef struct {
+	operand
+
+	// Array expression being selected.
+	Exp Exp
+
+	pin sx.Pin
+
+	// Type of resulting expression.
+	//
+	// Always an array reference.
+	typ *Type
+}
+
+var _ Operand = &SelectArrayRef{}
+
+func (s *SelectArrayRef) Pin() sx.Pin {
+	return s.pin
+}
+
+func (s *SelectArrayRef) Type() *Type {
+	return s.typ
+}
+
+func (s *SelectArrayRef) Target() bool {
+	return false
+}

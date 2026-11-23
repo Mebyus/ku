@@ -9,7 +9,7 @@ fun hex_digit(x: u8) -> u8 {
 	return x - 10 + 'A';
 }
 
-const MAX_U64_DEC_LENGTH = 20;
+// const MAX_U64_DEC_LENGTH = 20;
 
 // Formats integer into a given memory span as a decimal number.
 // Returns number of bytes occupied by formatted number.
@@ -18,13 +18,17 @@ const MAX_U64_DEC_LENGTH = 20;
 // span remains untouched, even temporarily.
 pub
 fun dec_u64(buf: []u8, x: u64) -> int {
+	if buf.num == 0 {
+		return 0;
+	}
+
 	// buffer for digits in reverse order
-	var digits: [MAX_U64_DEC_LENGTH]u8;
+	var digits: [20]u8;
 
 	var i: int;
 	for {
-		n := trunc(u8, x % 10);
-		x /= 10;
+		n := cast(u8, x % 10);
+		x = x / 10;
 		digits.ptr.[i] = dec_digit(n);
 		i += 1;
 		

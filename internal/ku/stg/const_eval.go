@@ -2,6 +2,8 @@ package stg
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/mebyus/ku/internal/ku/ast"
 	"github.com/mebyus/ku/internal/ku/enums/symk"
@@ -134,6 +136,33 @@ func (n *Integer) Pin() sx.Pin {
 
 func (*Integer) Target() bool {
 	return false
+}
+
+// Negative returns true when stored integer value is strictly
+// negative i.e. must be strictly less than 0.
+func (n *Integer) Negative() bool {
+	return n.Neg && n.Val != 0
+}
+
+func (n *Integer) String() string {
+	var s string
+	switch token.Style(n.Style) {
+	case IntDec:
+		s = strconv.FormatUint(n.Val, 10)
+	case IntBin:
+		s = "0b" + strconv.FormatUint(n.Val, 2)
+	case IntOct:
+		s = "0o" + strconv.FormatUint(n.Val, 8)
+	case IntHex:
+		s = "0x" + strings.ToUpper(strconv.FormatUint(n.Val, 16))
+	default:
+		s = strconv.FormatUint(n.Val, 10)
+	}
+
+	if n.Negative() {
+		return "-" + s
+	}
+	return s
 }
 
 // create static unsized integer value that comes from source.

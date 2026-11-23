@@ -490,17 +490,39 @@ func (lx *Lexer) other(tok *token.Token) {
 		}
 		lx.emitOneByteToken(tok, token.Ampersand)
 	case '*':
+		if lx.next() == '=' {
+			lx.emitTwoBytesToken(tok, token.MulAssign)
+			return
+		}
 		lx.emitOneByteToken(tok, token.Asterisk)
 	case '/':
+		if lx.next() == '=' {
+			lx.emitTwoBytesToken(tok, token.DivAssign)
+			return
+		}
 		lx.emitOneByteToken(tok, token.Slash)
 	case '+':
+		if lx.next() == '=' {
+			lx.emitTwoBytesToken(tok, token.AddAssign)
+			return
+		}
 		lx.emitOneByteToken(tok, token.Plus)
 	case '-':
 		if lx.next() == '>' {
 			lx.emitTwoBytesToken(tok, token.RightArrow)
 			return
 		}
+		if lx.next() == '=' {
+			lx.emitTwoBytesToken(tok, token.SubAssign)
+			return
+		}
 		lx.emitOneByteToken(tok, token.Minus)
+	case '%':
+		if lx.next() == '=' {
+			lx.emitTwoBytesToken(tok, token.RemAssign)
+			return
+		}
+		lx.emitOneByteToken(tok, token.Percent)
 	case '=':
 		if lx.next() == '=' {
 			lx.emitTwoBytesToken(tok, token.Equal)
