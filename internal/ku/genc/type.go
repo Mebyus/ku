@@ -2,6 +2,7 @@ package genc
 
 import (
 	"fmt"
+	"strconv"
 
 	"github.com/mebyus/ku/internal/ku/enums/typk"
 	"github.com/mebyus/ku/internal/ku/stg"
@@ -36,6 +37,9 @@ func (g *genbuf) newTypeName(t *stg.Type) string {
 		return g.getTypeName(t.Def.(*stg.Ref).Type) + "*"
 	case typk.Span:
 		return "s_" + g.getTypeName(t.Def.(*stg.Span).Type)
+	case typk.Array:
+		a := t.Def.(*stg.Array)
+		return "a_" + strconv.FormatUint(uint64(a.Num), 10) + "_" + g.getTypeName(a.Type)
 	default:
 		panic(fmt.Sprintf("unexpected %s type", t.Kind))
 	}
@@ -46,6 +50,21 @@ func (g *genbuf) typedef(t *stg.Symbol) {
 	g.typ(t.Def.(*stg.Type).Def.(*stg.Custom).Type)
 	g.space()
 	g.puts(g.getName(t))
+	g.semi()
+	g.line()
+}
+
+func (g *genbuf) typedefArray(t *stg.Type, a *stg.Array) {
+	g.puts("typedef struct {\n")
+	g.inc()
+	g.indent()
+	g.typespec(a.Type)
+	g.puts(" ptr[")
+	g.putn(uint64(a.Num))
+	g.puts("];\n")
+	g.dec()
+	g.puts("} ")
+	g.puts(g.getTypeName(t))
 	g.semi()
 	g.line()
 }
@@ -97,4 +116,9 @@ func (g *genbuf) mangleTypeName(t *stg.Type) string {
 		return t.Name
 	}
 	return t.Unit.LinkName + "_t_" + t.Name
+}
+
+func (g *genbuf) getMakeSpanFunName(t *stg.Type) string {
+	s := t.Def.(*stg.Span)
+	return "make_span_" + g.getTypeName(s.Type)
 }

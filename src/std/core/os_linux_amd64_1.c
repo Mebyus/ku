@@ -1,9 +1,9 @@
 #define OS_LINUX_AMD64_SYSCALL_WRITE 1
 
-static sint
+static ku_int
 os_linux_amd64_syscall_write(uint fd, void* buf, uint size)
 {
-    sint ret;
+    ku_int ret;
     __asm__ volatile
     (
         "syscall"
@@ -29,17 +29,17 @@ os_linux_amd64_syscall_write(uint fd, void* buf, uint size)
 
 static void
 print(str s) {
-	if (s.num == 0) {
+	if (s.num <= 0) {
 		return;
 	}
 
-    uint i = 0;
+    ku_int i = 0;
 	while (i < s.num) {
-		sint r = os_linux_amd64_syscall_write(OS_LINUX_STDOUT, s.ptr + i, s.num - i);
+		ku_int r = os_linux_amd64_syscall_write(OS_LINUX_STDOUT, s.ptr + i, cast(uint, s.num - i));
         if (r < 0) {
             // stop writing after any error
             return;
         }
-        i += cast(uint, r);
+        i += r;
 	}
 }

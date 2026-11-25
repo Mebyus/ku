@@ -86,6 +86,10 @@ const (
 	// Local symbols are the ones created in function or method bodies (as well as their parameters).
 	// Non-local symbols are global or unit-level.
 	SymbolLocal
+
+	// Symbol itself and data accessible via this symbol
+	// is mutable.
+	SymbolMutable
 )
 
 // RawSym returns integer which uniquely identifies a Symbol accross whole program.
@@ -122,6 +126,10 @@ func (s *Symbol) IsExport() bool {
 
 func (s *Symbol) IsLocal() bool {
 	return s.Flags&SymbolLocal != 0
+}
+
+func (s *Symbol) Mutable() bool {
+	return s.Flags&SymbolMutable != 0
 }
 
 func (s *Symbol) IsStub() bool {

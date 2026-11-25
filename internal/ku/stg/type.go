@@ -331,6 +331,9 @@ func (x *TypeIndex) init(archPointerSize uint32) {
 	x.Structs = make(map[string][]*Type)
 	x.ArrayRefs = make(map[*Type]*Type)
 	x.ArrayPointers = make(map[*Type]*Type)
+
+	// prefill some known spans
+	x.Spans[x.Known.U8] = x.Known.SpanU8
 }
 
 // StaticTypes contains instances of various predefined (builtin) static types.
@@ -408,6 +411,8 @@ type KnownTypes struct {
 	Bool *Type
 
 	Str *Type
+
+	SpanU8 *Type
 }
 
 func (t *KnownTypes) init(archPointerSize uint32) {
@@ -474,6 +479,12 @@ func (t *KnownTypes) init(archPointerSize uint32) {
 		Align: archPointerSize,
 		Flags: TypeBuiltin,
 		Kind:  typk.String,
+	}
+	t.SpanU8 = &Type{
+		Def:   &Span{Type: t.U8},
+		Size:  2 * archPointerSize,
+		Align: archPointerSize,
+		Kind:  typk.Span,
 	}
 }
 

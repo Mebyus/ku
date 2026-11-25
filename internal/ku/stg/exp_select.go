@@ -127,3 +127,32 @@ func (s *SelectArrayRef) Type() *Type {
 func (s *SelectArrayRef) Target() bool {
 	return false
 }
+
+// SelectSpanPtr represents expression of selecting internal span element
+// array pointer via ".ptr".
+type SelectSpanPtr struct {
+	operand
+
+	// Span expression being selected.
+	Exp Exp
+
+	// pin of select place (not its target)
+	pin sx.Pin
+
+	// resulting array pointer type
+	typ *Type
+}
+
+var _ Operand = &SelectSpanPtr{}
+
+func (s *SelectSpanPtr) Type() *Type {
+	return s.typ
+}
+
+func (s *SelectSpanPtr) Pin() sx.Pin {
+	return s.pin
+}
+
+func (s *SelectSpanPtr) Target() bool {
+	return false
+}

@@ -40,6 +40,8 @@ func (g *genbuf) exp(exp stg.Exp) {
 	case *stg.TakeRef:
 		g.putb('&')
 		g.exp(e.Exp)
+	case *stg.Cast:
+		g.cast(e)
 	case *stg.FunCall:
 		g.funcall(e.Symbol, e.Args)
 	case *stg.BinExp:
@@ -47,9 +49,71 @@ func (g *genbuf) exp(exp stg.Exp) {
 	case *stg.SpanNum:
 		g.exp(e.Exp)
 		g.puts(".num")
+	case *stg.DerefIndex:
+		g.exp(e.Exp)
+		g.putb('[')
+		g.exp(e.Index)
+		g.putb(']')
+	case *stg.SelectArrayRef:
+		g.exp(e.Exp)
+		g.puts(".ptr")
+	case *stg.SelectSpanPtr:
+		g.exp(e.Exp)
+		g.puts(".ptr")
+	case *stg.DelectField:
+		g.exp(e.Exp)
+		g.puts("->")
+		g.puts(e.Field.Name)
+	case *stg.MakeSpan:
+		g.makespan(e)
+	case *stg.SliceArray:
+		g.slicearray(e)
 	default:
 		panic(fmt.Sprintf("unexpected %T expression", e))
 	}
+}
+
+func (g *genbuf) slicearray(exp *stg.SliceArray) {
+	g.puts(g.getMakeSpanFunName(exp.Type()))
+	g.putb('(')
+	g.exp(exp.Exp)
+	g.puts(".ptr")
+	if exp.A != nil {
+		g.puts(" + ")
+		g.exp(exp.A)
+	}
+	g.puts(", ")
+	g.exp(exp.B)
+	if exp.A != nil {
+		g.puts(" - ")
+		g.exp(exp.A)
+	}
+	g.putb(')')
+}
+
+func (g *genbuf) makespan(exp *stg.MakeSpan) {
+	g.puts(g.getMakeSpanFunName(exp.Type()))
+	g.putb('(')
+	g.exp(exp.Exp)
+	if exp.A != nil {
+		g.puts(" + ")
+		g.exp(exp.A)
+	}
+	g.puts(", ")
+	g.exp(exp.B)
+	if exp.A != nil {
+		g.puts(" - ")
+		g.exp(exp.A)
+	}
+	g.putb(')')
+}
+
+func (g *genbuf) cast(exp *stg.Cast) {
+	g.puts("cast(")
+	g.typespec(exp.Type())
+	g.puts(", ")
+	g.exp(exp.Exp)
+	g.putb(')')
 }
 
 func (g *genbuf) binExp(exp *stg.BinExp) {

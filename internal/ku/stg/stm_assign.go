@@ -44,12 +44,14 @@ func (m *Mutate) Pin() sx.Pin {
 type AssignVar struct {
 	stm
 
-	Symbol *Symbol
-
 	// Assigned value expression. Always not nil.
 	Exp Exp
+
+	pin sx.Pin
+
+	Symbol *Symbol
 }
 
 func (c *AssignVar) Pin() sx.Pin {
-	return c.Symbol.Pin
+	return c.pin
 }

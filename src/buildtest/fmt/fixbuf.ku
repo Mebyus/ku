@@ -1,12 +1,37 @@
 pub
 type Fixbuf struct {
 	ptr: [*]u8
-	num: uint
-	cap: uint
+	num: int
+	cap: int
     eof: bool
+}
+
+fun (&Fixbuf) init(buf: []u8) {
+	g.ptr = buf.ptr;
+	g.cap = buf.num;
+	g.reset();
 }
 
 fun (&Fixbuf) reset() {
 	g.num = 0;
     g.eof = false;
 }
+
+fun (&Fixbuf) tail() -> []u8 {
+    if g.eof {
+        return nil;
+    }
+    if g.num >= g.cap {
+        g.eof = true;
+        return nil;
+    }
+
+    body := g.ptr.[:g.cap];
+    return body[g.num:];
+}
+
+// fun (&Fixbuf) putb(x: u8) {
+// 	if g.eof {
+// 		return;
+// 	}
+// }

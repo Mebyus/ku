@@ -63,6 +63,9 @@ func (t *Typer) typeFun(def *FunDef, sig *ast.Signature) {
 		typ := t.LookupType(&t.unit.Scope, p.Type)
 		symbol = scope.New(symk.Param, name, pin)
 		symbol.Type = typ
+		if p.Var {
+			symbol.Flags |= SymbolMutable
+		}
 
 		inputs = append(inputs, typ)
 		params = append(params, symbol)

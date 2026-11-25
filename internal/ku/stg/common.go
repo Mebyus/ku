@@ -15,6 +15,8 @@ import (
 type Common struct {
 	Types TypeIndex
 
+	Polys PolyIndex
+
 	Global Scope
 
 	Build kub.Build
@@ -29,6 +31,7 @@ func (c *Common) Init(build kub.Build, pool *sx.Pool) {
 	c.Units = make(map[sx.Path]*Unit)
 	c.Build = build
 	c.Types.init(build.Target.Arch.Size())
+	c.Polys.init()
 	c.Global.InitGlobal()
 	c.bindBuiltinSymbols()
 }

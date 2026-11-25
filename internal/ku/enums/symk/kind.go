@@ -41,7 +41,8 @@ const (
 	// Builtin generic or/and polymorphic function.
 	PolyFun
 
-	// BgenFunInst
+	// Instance of builtin generic/polymorphic function.
+	PolyInst
 
 	// // Map method (before monomorphization).
 	// MapMethod
@@ -91,7 +92,7 @@ var text = [...]string{
 	// OmitParam: "param.omit",
 	// Loop:      "var.loop",
 
-	// BgenFun:     "builtin generic function",
+	PolyFun: "builtin polymorphic function",
 	// BgenFunInst: "builtin generic function instance",
 	// MapMethod:   "map method",
 }

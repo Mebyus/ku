@@ -116,11 +116,9 @@ func (w *swalker) add(s *Symbol) {
 		return
 	}
 
-	if s.Kind == symk.Fun {
+	if s.Kind == symk.Fun || s.Kind == symk.Method {
 		// other unit-level symbols do not need further inspection
 		// since they do not have walkable dependencies
-		//
-		// TODO: add methods to condition
 		w.backlog = append(w.backlog, s)
 	}
 	w.seen[sym] = struct{}{}
@@ -141,14 +139,25 @@ func (w *swalker) walkStm(s Statement) {
 	switch s := s.(type) {
 	case *Block:
 		w.walkBlock(s)
+	case *DiscardExp:
+		w.walkExp(s.Exp)
 	case *InitVar:
 		w.walkExp(s.Exp)
-	case *DiscardExp:
+	case *AssignVar:
+		w.add(s.Symbol)
+		w.walkExp(s.Exp)
+	case *Assign:
+		w.walkExp(s.Target)
+		w.walkExp(s.Exp)
+	case *Mutate:
+		w.walkExp(s.Target)
 		w.walkExp(s.Exp)
 	case *Return:
 		if s.Exp != nil {
 			w.walkExp(s.Exp)
 		}
+	case *Loop:
+		w.walkBlock(&s.Body)
 	case *InvokeFun:
 		w.walkInvokeFun(s)
 	case *InvokeMethod:
@@ -169,6 +178,29 @@ func (w *swalker) walkExp(exp Exp) {
 		w.add(e.Symbol)
 	case *TakeRef:
 		w.walkExp(e.Exp)
+	case *Cast:
+		w.walkExp(e.Exp)
+	case *SpanNum:
+		w.walkExp(e.Exp)
+	case *SelectArrayRef:
+		w.walkExp(e.Exp)
+	case *SelectSpanPtr:
+		w.walkExp(e.Exp)
+	case *DelectField:
+		w.walkExp(e.Exp)
+	case *DerefIndex:
+		w.walkExp(e.Exp)
+		w.walkExp(e.Index)
+	case *SliceArray:
+		w.walkSliceArray(e)
+	case *MakeSpan:
+		w.walkExp(e.Exp)
+		if e.A != nil {
+			w.walkExp(e.A)
+		}
+		if e.B != nil {
+			w.walkExp(e.B)
+		}
 	case *BinExp:
 		w.walkExp(e.A)
 		w.walkExp(e.B)
@@ -198,5 +230,15 @@ func (w *swalker) walkInvokeMethod(m *InvokeMethod) {
 	w.walkExp(m.Recv)
 	for _, arg := range m.Args {
 		w.walkExp(arg)
+	}
+}
+
+func (w *swalker) walkSliceArray(s *SliceArray) {
+	w.walkExp(s.Exp)
+	if s.A != nil {
+		w.walkExp(s.A)
+	}
+	if s.B != nil {
+		w.walkExp(s.B)
 	}
 }

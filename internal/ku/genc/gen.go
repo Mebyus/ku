@@ -57,6 +57,11 @@ type genbuf struct {
 func (g *genbuf) Gen(prog *stg.Program) {
 	g.types = make(map[*stg.Type]string)
 
+	for a, t := range prog.Common.Types.Arrays {
+		g.typedefArray(t, &a)
+		g.line()
+	}
+
 	for _, u := range prog.Units {
 		g.prefix = u.LinkName + "_"
 

@@ -53,18 +53,17 @@ typedef struct {
     u8* ptr;
 
     // Number of bytes available in {ptr}.
-    uint num;
+    ku_int num;
 } s_u8, str, c_string;
 
 // Simple bootstrap print to stdout.
 static void
 print(str);
 
-// construct a runtime string from its bytes array pointer and number of bytes
-static str
-make_str(u8* ptr, uint num) {
+static s_u8
+make_span_u8(u8* ptr, ku_int num) {
     str s = {};
-    if (num == 0) {
+    if (num <= 0) {
         return s;
     }
 
@@ -73,9 +72,15 @@ make_str(u8* ptr, uint num) {
     return s;
 }
 
-static uint
+// construct a runtime string from its bytes array pointer and number of bytes
+static str
+make_str(u8* ptr, ku_int num) {
+    return make_span_u8(ptr, num);
+}
+
+static ku_int
 unsafe_get_c_string_byte_length(u8* ptr) {
-	uint i = 0;
+	ku_int i = 0;
 	while (ptr[i] != 0) {
 		i += 1;
 	}
@@ -84,7 +89,7 @@ unsafe_get_c_string_byte_length(u8* ptr) {
 
 static c_string
 unsafe_make_c_string_from_ptr(u8* ptr) {
-	uint num = unsafe_get_c_string_byte_length(ptr);
+	ku_int num = unsafe_get_c_string_byte_length(ptr);
 	c_string s = {};
 	s.ptr = ptr;
 	s.num = num;
@@ -97,17 +102,37 @@ typedef struct {
     str* ptr;
 
     // Number of elements available in span.
-    uint num;
+    ku_int num;
 } s_str;
 
 static s_str
-make_span_str(str* ptr, uint num) {
+make_span_str(str* ptr, ku_int num) {
     s_str s = {};
-    if (num == 0) {
+    if (num <= 0) {
         return s;
     }
 
     s.ptr = ptr;
     s.num = num;
     return s;
+}
+
+static ku_int
+rev_copy_u8(s_u8 d, s_u8 s) {
+    ku_int n = 0; // number of bytes to copy
+    if (d.num > s.num) {
+        n = s.num;
+    } else {
+        n = d.num;
+    }
+    if (n <= 0) {
+        return 0;
+    }
+
+    ku_int i = 0;
+    while (i < n) {
+        d.ptr[n - 1 - i] = s.ptr[i];
+        i += 1;
+    }
+    return n;
 }

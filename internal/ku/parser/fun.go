@@ -90,7 +90,7 @@ func (p *Parser) topFun() {
 			p.advance() // skip ","
 		case token.RightParen:
 			// will be skipped at next iteration
-		case token.Word:
+		case token.Word, token.Var:
 			p.report(p.peek.Pin, 0, "missing \",\" between params in function signature")
 			// continue parsing, not a serious error
 		default:
@@ -172,6 +172,11 @@ func (p *Parser) topFun() {
 }
 
 func (p *Parser) funParam() (ast.Param, ss) {
+	var v bool
+	if p.peek.Kind == token.Var {
+		p.advance() // skip "var"
+		v = true
+	}
 	if p.peek.Kind != token.Word {
 		p.report(p.peek.Pin, 0, fmt.Sprintf("expected param name, found %s token instead", &p.peek))
 		return ast.Param{}, ssTop
@@ -192,6 +197,7 @@ func (p *Parser) funParam() (ast.Param, ss) {
 		Name: name,
 		Pin:  pin,
 		Type: typ,
+		Var:  v,
 	}, s
 }
 

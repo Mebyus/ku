@@ -36,6 +36,7 @@ func (t *Typer) convertFun(def *FunDef, f *ast.Fun) {
 	t.sig = &def.Signature
 	t.convertBlock(&def.Body, &f.Body)
 
+	return
 	if def.Signature.Result != nil && def.Body.ExitType != ExitAlways {
 		var pin sx.Pin
 		if len(def.Body.Nodes) == 0 {
@@ -246,6 +247,7 @@ func (t *Typer) convertVar(s *Scope, c *ast.Var) Statement {
 
 	symbol = s.New(symk.Var, name, pin)
 	symbol.Type = vt
+	symbol.Flags |= SymbolMutable
 
 	return &InitVar{
 		Symbol: symbol,
@@ -367,8 +369,8 @@ func (t *Typer) convertAssignSymbol(s *Scope, c *ast.AssignSymbol) (Statement, n
 		t.report(pin, 0, fmt.Sprintf("unknown symbol \"%s\" used as assignment target", name))
 		return nil, nodestat{}
 	}
-	if symbol.Kind != symk.Var {
-		t.report(pin, 0, fmt.Sprintf("symbol \"%s\" is not a variable and thus cannot be target for assignment", name))
+	if !symbol.Mutable() {
+		t.report(pin, 0, fmt.Sprintf("symbol \"%s\" is not mutable and thus cannot be target for assignment", name))
 		return nil, nodestat{}
 	}
 
@@ -378,6 +380,7 @@ func (t *Typer) convertAssignSymbol(s *Scope, c *ast.AssignSymbol) (Statement, n
 	return &AssignVar{
 		Symbol: symbol,
 		Exp:    exp,
+		pin:    pin,
 	}, nodestat{}
 }
 
@@ -566,6 +569,8 @@ func (t *Typer) convertExp(c *context, exp ast.Exp) Exp {
 		return t.convertChain(c, e)
 	case *ast.SliceAll:
 		return t.convertSliceAll(c, e)
+	case *ast.SliceRef:
+		return t.convertSliceRef(c, e)
 	case *ast.SymCall:
 		return t.convertSymCall(c, e)
 	case *ast.SymAddr:
@@ -643,6 +648,9 @@ func (t *Typer) convertInvoke(s *Scope, v *ast.Invoke) (Statement, nodestat) {
 	chain := t.convertChain(&c, &v.Chain)
 
 	switch x := chain.(type) {
+	case *InvExp:
+		// already reported earlier
+		return nil, nodestat{}
 	case *BoundMethod:
 		def := x.Symbol.Def.(*FunDef)
 		if def.Result != nil {
@@ -723,7 +731,13 @@ func (t *Typer) convertSymCall(c *context, exp *ast.SymCall) Exp {
 		t.report(pin, 0, fmt.Sprintf("call to unknown symbol \"%s\"", name))
 		return t.makeInvExp(pin)
 	}
-	if symbol.Kind != symk.Fun {
+	switch symbol.Kind {
+	case symk.Fun:
+		// continue execution
+	case symk.PolyFun:
+		return t.convertPolyFunCall(c, exp, symbol)
+	default:
+		// TODO: convert arguments regardless of this error
 		t.report(pin, 0, fmt.Sprintf("cannot call \"%s\" which is not a function", name))
 		return t.makeInvExp(pin)
 	}
@@ -823,6 +837,59 @@ func (t *Typer) convertSymExp(c *context, exp *ast.SymExp) Exp {
 		}
 	default:
 		t.report(pin, 0, fmt.Sprintf("symbol \"%s\" cannot be used as operand or expression", name))
+		return t.makeInvExp(pin)
+	}
+}
+
+func (t *Typer) convertSliceRef(c *context, s *ast.SliceRef) Exp {
+	pin := s.Pin
+
+	exp := t.convertChain(c, &s.Chain)
+	typ := exp.Type()
+
+	var a Exp
+	if s.A != nil {
+		a = t.convertExp(c, s.A)
+		at := a.Type()
+		switch at.Kind {
+		case typk.Invalid:
+			// already reported earlier
+		case typk.Integer:
+			// continue execution
+		default:
+			t.report(a.Pin(), 0, fmt.Sprintf("cannot use %s expression as index", at))
+		}
+	}
+
+	var b Exp
+	if s.B == nil {
+		t.report(s.Pin, 0, "end index is required for making a span")
+	} else {
+		b = t.convertExp(c, s.B)
+		bt := b.Type()
+		switch bt.Kind {
+		case typk.Invalid:
+			// already reported earlier
+		case typk.Integer:
+			// continue execution
+		default:
+			t.report(b.Pin(), 0, fmt.Sprintf("cannot use %s expression as index", bt))
+		}
+	}
+
+	switch typ.Kind {
+	case typk.ArrayPointer, typk.ArrayRef:
+		return &MakeSpan{
+			A:   a,
+			B:   b,
+			Exp: exp,
+			pin: pin,
+			typ: t.common.Types.getSpan(typ.Def.(*Ref).Type),
+		}
+	case typk.Invalid:
+		return t.makeInvExp(pin)
+	default:
+		t.report(pin, 0, fmt.Sprintf("cannot make span from %s expression", typ))
 		return t.makeInvExp(pin)
 	}
 }
@@ -1011,7 +1078,11 @@ func (t *Typer) applySelect(c *context, exp Exp, s *ast.Select) Exp {
 				typ: t.common.Types.Known.Int,
 			}
 		case "ptr":
-			panic("stub")
+			return &SelectSpanPtr{
+				pin: s.Pin,
+				Exp: exp,
+				typ: t.common.Types.getArrayPointer(typ.Def.(*Span).Type),
+			}
 		default:
 			t.report(s.Pin, 0, fmt.Sprintf("span type %s does not have \"%s\" field", typ, s.Name))
 			return t.makeInvExp(s.Pin)
@@ -1034,7 +1105,21 @@ func (t *Typer) applySelect(c *context, exp Exp, s *ast.Select) Exp {
 						Field: f,
 					}
 				}
-				panic("TODO: search methods")
+				m := c.method(s.Name)
+				if m != nil {
+					def := m.Def.(*FunDef)
+					if def.Receiver == typ {
+						return &BoundMethod{
+							pin:    s.Pin,
+							Recv:   exp,
+							Symbol: m,
+						}
+					}
+					t.report(s.Pin, 0, "method receiver type mismatch")
+					return t.makeInvExp(s.Pin)
+				}
+				t.report(s.Pin, 0, fmt.Sprintf("type %s does not have field or method with name \"%s\"", typ, s.Name))
+				return t.makeInvExp(s.Pin)
 			default:
 				panic(fmt.Sprintf("TODO: %T type", c.Type))
 			}

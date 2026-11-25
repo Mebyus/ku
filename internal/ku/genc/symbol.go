@@ -15,8 +15,12 @@ func (g *genbuf) getName(s *stg.Symbol) string {
 	if s.Kind == symk.Method {
 		return g.prefix + "m_" + strings.Replace(s.Name, ".", "_", 1)
 	}
+	if s.Kind == symk.PolyInst {
+		def := s.Def.(*stg.Type).Def.(*stg.Span).Type
+		return s.Name + "_" + g.getTypeName(def)
+	}
 
-	if s.Scope.Kind == scok.Unit {
+	if s.Scope != nil && s.Scope.Kind == scok.Unit {
 		if s.Kind == symk.Fun {
 			return g.prefix + "f_" + s.Name
 		}

@@ -186,9 +186,15 @@ type Param struct {
 
 	// Parameter name pin.
 	Pin sx.Pin
+
+	// Equals true if parameter was marked as mutable.
+	Var bool
 }
 
 func (p *Param) Format(buf *fbuf.Buffer) {
+	if p.Var {
+		buf.Puts("var ")
+	}
 	buf.Puts(p.Name)
 	buf.Puts(": ")
 	p.Type.Format(buf)

@@ -17,8 +17,8 @@ fun hex_digit(x: u8) -> u8 {
 // In the latter case implementation guarantees that given
 // span remains untouched, even temporarily.
 pub
-fun dec_u64(buf: []u8, x: u64) -> int {
-	if buf.num == 0 {
+fun dec_u64(buf: []u8, var x: u64) -> int {
+	if buf.num <= 0 {
 		return 0;
 	}
 
@@ -41,7 +41,7 @@ fun dec_u64(buf: []u8, x: u64) -> int {
 				return 0;
 			}
 
-			rev_copy(buf, digits.ptr.[:len]);
+			_ = rev_copy(buf, digits.ptr.[:len]);
 			return len;
 		}
 	}
@@ -49,5 +49,8 @@ fun dec_u64(buf: []u8, x: u64) -> int {
 
 #[entry]
 fun test_main() {
-    _ = hex_digit(14);    
+	var buf: [256]u8;
+	var fb: Fixbuf;
+	fb.init(buf[:]);
+	_ = dec_u64(buf[:], 10);
 }

@@ -35,12 +35,20 @@ func (g *genbuf) node(s stg.Statement) {
 		g.ifret(s)
 	case *stg.While:
 		g.while(s)
+	case *stg.Loop:
+		g.loop(s)
 	case *stg.Block:
 		g.block(s)
 	case *stg.InitVar:
 		g.initvar(s)
 	case *stg.DiscardExp:
 		g.discexp(s)
+	case *stg.AssignVar:
+		g.assignvar(s)
+	case *stg.Assign:
+		g.assign(s)
+	case *stg.Mutate:
+		g.mutate(s)
 	case *stg.InvokeFun:
 		g.invokefun(s)
 	case *stg.InvokeMethod:
@@ -72,6 +80,29 @@ func (g *genbuf) discexp(d *stg.DiscardExp) {
 	g.puts("(void)(")
 	g.exp(d.Exp)
 	g.puts(");")
+}
+
+func (g *genbuf) assignvar(a *stg.AssignVar) {
+	g.puts(a.Symbol.Name)
+	g.puts(" = ")
+	g.exp(a.Exp)
+	g.semi()
+}
+
+func (g *genbuf) assign(a *stg.Assign) {
+	g.exp(a.Target)
+	g.puts(" = ")
+	g.exp(a.Exp)
+	g.semi()
+}
+
+func (g *genbuf) mutate(m *stg.Mutate) {
+	g.exp(m.Target)
+	g.space()
+	g.puts(m.Op.Kind.String())
+	g.space()
+	g.exp(m.Exp)
+	g.semi()
 }
 
 func (g *genbuf) initvar(v *stg.InitVar) {
@@ -119,6 +150,11 @@ func (g *genbuf) while(w *stg.While) {
 	g.exp(w.Exp)
 	g.puts(") ")
 	g.block(&w.Body)
+}
+
+func (g *genbuf) loop(l *stg.Loop) {
+	g.puts("while (1) ")
+	g.block(&l.Body)
 }
 
 func (g *genbuf) ret(r *stg.Return) {
