@@ -78,6 +78,17 @@ make_str(u8* ptr, ku_int num) {
     return make_span_u8(ptr, num);
 }
 
+static void
+unsafe_copy(u8* d, u8* s, ku_int n) {
+    if (n <= 0) {
+        return;
+    }
+
+    for (ku_int i = 0; i < n; i += 1) {
+        d[i] = s[i];
+    }
+}
+
 static ku_int
 unsafe_get_c_string_byte_length(u8* ptr) {
 	ku_int i = 0;
@@ -115,6 +126,22 @@ make_span_str(str* ptr, ku_int num) {
     s.ptr = ptr;
     s.num = num;
     return s;
+}
+
+static ku_int
+copy_u8(s_u8 d, s_u8 s) {
+    ku_int n = 0; // number of bytes to copy
+    if (d.num > s.num) {
+        n = s.num;
+    } else {
+        n = d.num;
+    }
+    if (n <= 0) {
+        return 0;
+    }
+
+    unsafe_copy(d.ptr, s.ptr, n);
+    return n;
 }
 
 static ku_int

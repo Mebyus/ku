@@ -38,6 +38,39 @@ func (*SliceArray) Target() bool {
 	return false
 }
 
+// SliceArray represents expression which slices a span.
+type SliceSpan struct {
+	exp
+
+	// Span expression being sliced.
+	Exp Exp
+
+	// Start index.
+	A Exp
+
+	// End index.
+	B Exp
+
+	pin sx.Pin
+
+	// type of resulting span
+	typ *Type
+}
+
+var _ Exp = &SliceSpan{}
+
+func (s *SliceSpan) Pin() sx.Pin {
+	return s.pin
+}
+
+func (s *SliceSpan) Type() *Type {
+	return s.typ
+}
+
+func (*SliceSpan) Target() bool {
+	return false
+}
+
 // MakeSpan represents expression which makes a span from
 // array pointer or array ref expression by slicing into it.
 type MakeSpan struct {

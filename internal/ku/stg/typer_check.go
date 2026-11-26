@@ -19,6 +19,10 @@ func (t *Typer) checkCast(target *Type, exp Exp) {
 		return
 	}
 
+	if target.Kind == typk.String && typ == t.common.Types.Known.SpanU8 {
+		return
+	}
+
 	if target.Kind == typk.Integer && typ.Kind == typk.Integer {
 		return
 	}
@@ -127,6 +131,10 @@ func (t *Typer) checkArgType(pt *Type, exp Exp) {
 		if typ.IsStatic() {
 			return
 		}
+	}
+
+	if pt.Kind == typk.Integer && typ.IsStaticRune() {
+		return
 	}
 
 	t.report(exp.Pin(), 0, fmt.Sprintf("cannot use expression of %s value as %s call argument", typ, pt))

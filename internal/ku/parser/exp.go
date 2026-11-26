@@ -55,15 +55,17 @@ func (p *Parser) primary() (ast.Exp, ss) {
 
 func (p *Parser) operand() (ast.Operand, ss) {
 	switch p.peek.Kind {
+	case token.Nil:
+		pin := p.peek.Pin
+		p.advance() // skip "nil"
+		return &ast.Nil{Pin: pin}, 0
 	case token.Integer:
 		tok := p.peek
 		p.advance() // skip integer
 		return &ast.Integer{
 			Pin: tok.Pin,
 			Val: tok.Val,
-
-			// TODO: dedicated style field?
-			Aux: uint32(tok.Flags),
+			Aux: uint32(tok.Style),
 		}, 0
 	case token.String:
 		tok := p.peek

@@ -17,6 +17,14 @@ fun (&Fixbuf) reset() {
     g.eof = false;
 }
 
+fun (&Fixbuf) take() -> str {
+    body := g.ptr.[:g.cap];
+    s := cast(str, body[:g.num]);
+
+    g.reset();
+    return s;
+}
+
 fun (&Fixbuf) tail() -> []u8 {
     if g.eof {
         return nil;
@@ -30,8 +38,19 @@ fun (&Fixbuf) tail() -> []u8 {
     return body[g.num:];
 }
 
-// fun (&Fixbuf) putb(x: u8) {
-// 	if g.eof {
-// 		return;
-// 	}
-// }
+fun (&Fixbuf) putb(x: u8) {
+    tail := g.tail();
+    if tail.num == 0 {
+        return;
+    }
+    if tail.num == 1 {
+        g.eof = true;
+    }
+
+    // TODO: this is somewhat stupid boilerplate
+    // just to convince the compiler that tail span
+    // is not nil
+    p := cast([&]u8, tail.ptr);
+    p.[0] = x;
+    g.num += 1;
+}

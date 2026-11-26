@@ -89,6 +89,7 @@ func (t *Type) IsStaticRune() bool {
 }
 
 func (t *Type) String() string {
+	// TODO: use format buffer to produce this string
 	if t.Name != "" {
 		if t.Unit == nil {
 			return t.Name
@@ -107,6 +108,10 @@ func (t *Type) String() string {
 		a := t.Def.(*Array)
 		// TODO: print array size
 		return "[?]" + a.Type.String()
+	case typk.ArrayPointer:
+		return "[*]" + t.Def.(*Ref).Type.String()
+	case typk.ArrayRef:
+		return "[&]" + t.Def.(*Ref).Type.String()
 	default:
 		panic(fmt.Sprintf("unexpected kind (=%d)", t.Kind))
 	}

@@ -172,7 +172,7 @@ func (w *swalker) walkStm(s Statement) {
 
 func (w *swalker) walkExp(exp Exp) {
 	switch e := exp.(type) {
-	case *InvExp, *Integer, *String, *Rune, *Boolean, *Zero:
+	case *InvExp, *Integer, *String, *Rune, *Boolean, *Zero, *NilSpan:
 		// do nothing
 	case *SymExp:
 		w.add(e.Symbol)
@@ -193,6 +193,14 @@ func (w *swalker) walkExp(exp Exp) {
 		w.walkExp(e.Index)
 	case *SliceArray:
 		w.walkSliceArray(e)
+	case *SliceSpan:
+		w.walkExp(e.Exp)
+		if e.A != nil {
+			w.walkExp(e.A)
+		}
+		if e.B != nil {
+			w.walkExp(e.B)
+		}
 	case *MakeSpan:
 		w.walkExp(e.Exp)
 		if e.A != nil {
@@ -206,6 +214,8 @@ func (w *swalker) walkExp(exp Exp) {
 		w.walkExp(e.B)
 	case *FunCall:
 		w.walkFunCall(e)
+	case *MethodCall:
+		w.walkMethodCall(e)
 	default:
 		panic(fmt.Sprintf("unexpected %T expression", e))
 	}
@@ -220,6 +230,14 @@ func (w *swalker) walkInvokeFun(f *InvokeFun) {
 
 func (w *swalker) walkFunCall(c *FunCall) {
 	w.add(c.Symbol)
+	for _, arg := range c.Args {
+		w.walkExp(arg)
+	}
+}
+
+func (w *swalker) walkMethodCall(c *MethodCall) {
+	w.add(c.Symbol)
+	w.walkExp(c.Recv)
 	for _, arg := range c.Args {
 		w.walkExp(arg)
 	}

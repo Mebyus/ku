@@ -46,11 +46,3 @@ fun dec_u64(buf: []u8, var x: u64) -> int {
 		}
 	}
 }
-
-#[entry]
-fun test_main() {
-	var buf: [256]u8;
-	var fb: Fixbuf;
-	fb.init(buf[:]);
-	_ = dec_u64(buf[:], 10);
-}

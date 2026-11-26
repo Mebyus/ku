@@ -1,0 +1,11 @@
+#[entry]
+fun test_main() {
+	var buf: [256]u8;
+	var fb: Fixbuf;
+	fb.init(buf[:]);
+    fb.putb('H');
+    fb.putb('\n');
+    print(fb.take());
+
+	_ = dec_u64(buf[:], 10);
+}

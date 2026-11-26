@@ -81,8 +81,12 @@ func (p *Parser) Chain() (ast.Operand, ss) {
 				panic("stub")
 			}
 			if x.slice {
-				// TODO: should return finished expression here
-				panic("stub")
+				return &ast.Slice{
+					Chain: chain,
+					A:     x.a,
+					B:     x.b,
+					Pin:   pin,
+				}, 0
 			}
 			chain.Add(&ast.Index{
 				Pin: pin,
@@ -171,11 +175,13 @@ func (p *Parser) index() (indexlike, ss) {
 	}
 	if p.peek.Kind == token.Colon {
 		p.advance() // skip ":"
-
 		slice = true
-		b, s = p.Exp()
-		if s != 0 {
-			return indexlike{}, s
+
+		if p.peek.Kind != token.RightSquare {
+			b, s = p.Exp()
+			if s != 0 {
+				return indexlike{}, s
+			}
 		}
 	}
 

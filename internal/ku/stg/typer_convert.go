@@ -58,12 +58,23 @@ type context struct {
 
 	scope *Scope
 
+	// type hint for bidirectional typechecking, can be nil
+	// if no hint is available
+	hint *Type
+
 	// if true means that expression must be evaluated at compile-time
 	// and cannot contain runtime values inside
 	static bool
 
 	// true when expression is used for writing to a variable/field
 	wuse bool
+}
+
+// Hint clone context with new type hint.
+func (c *context) Hint(typ *Type) *context {
+	clone := *c
+	clone.hint = typ
+	return &clone
 }
 
 // various information about statement after it was converted and analyzed
@@ -534,7 +545,7 @@ func (t *Typer) convertReturn(s *Scope, r *ast.Return) Statement {
 
 	var exp Exp
 	if r.Exp != nil {
-		exp = t.convertExp(&context{scope: s}, r.Exp)
+		exp = t.convertExp(&context{scope: s, hint: t.sig.Result}, r.Exp)
 		t.checkReturnType(t.sig.Result, exp)
 		// TODO: typecheck return type against function result type
 		// maybe we also need to adjust type of static values here?
@@ -547,8 +558,8 @@ func (t *Typer) convertReturn(s *Scope, r *ast.Return) Statement {
 
 func (t *Typer) convertExp(c *context, exp ast.Exp) Exp {
 	switch e := exp.(type) {
-	// case ast.Nil:
-	// return s.Types.MakeNil(e.Pin), nil
+	case *ast.Nil:
+		return t.convertNil(c, e)
 	case *ast.Integer:
 		return t.makeInteger(e.Pin, e.Val, uint16(e.Aux))
 	case *ast.String:
@@ -571,8 +582,12 @@ func (t *Typer) convertExp(c *context, exp ast.Exp) Exp {
 		return t.convertSliceAll(c, e)
 	case *ast.SliceRef:
 		return t.convertSliceRef(c, e)
+	case *ast.Slice:
+		return t.convertSlice(c, e)
 	case *ast.SymCall:
 		return t.convertSymCall(c, e)
+	case *ast.Call:
+		return t.convertCall(c, e)
 	case *ast.SymAddr:
 		return t.convertSymAddr(c, e)
 	case *ast.SymDeref:
@@ -585,6 +600,30 @@ func (t *Typer) convertExp(c *context, exp ast.Exp) Exp {
 		return t.makeInvExp(e.Pin)
 	default:
 		panic(fmt.Sprintf("unexpected %T expression", e))
+	}
+}
+
+func (t *Typer) convertNil(c *context, exp *ast.Nil) Exp {
+	if c.hint == nil {
+		t.report(exp.Pin, 0, "usage of \"nil\" with no type context")
+		return t.makeInvExp(exp.Pin)
+	}
+
+	switch c.hint.Kind {
+	case typk.Span:
+		return &NilSpan{
+			pin: exp.Pin,
+			typ: c.hint,
+		}
+	case typk.Ref, typk.ArrayRef:
+		t.report(exp.Pin, 0, fmt.Sprintf("usage of \"nil\" for %s type which cannot have nil value", c.hint))
+		return t.makeInvExp(exp.Pin)
+	case typk.Invalid:
+		// already reported earlier
+		return t.makeInvExp(exp.Pin)
+	default:
+		t.report(exp.Pin, 0, fmt.Sprintf("cannot use \"nil\" for %s type", c.hint))
+		return t.makeInvExp(exp.Pin)
 	}
 }
 
@@ -722,6 +761,34 @@ func (t *Typer) convertCallArgs(c *context, name string, inputs []*Type, list []
 	return args
 }
 
+func (t *Typer) convertCall(c *context, exp *ast.Call) Exp {
+	chain := t.convertChain(c, &exp.Chain)
+
+	switch x := chain.(type) {
+	case *InvExp:
+		// already reported earlier
+		// TODO: convert call args regardless
+		return t.makeInvExp(exp.Pin)
+	case *BoundMethod:
+		def := x.Symbol.Def.(*FunDef)
+		args := t.convertCallArgs(c, x.Symbol.Name, def.Inputs, exp.Args)
+		if def.Result == nil {
+			t.report(exp.Pin, 0, fmt.Sprintf("call to method \"%s\" returns nothing and thus cannot be used as expression", x.Symbol.Name))
+			return t.makeInvExp(exp.Pin)
+		}
+
+		return &MethodCall{
+			pin:    exp.Pin,
+			Args:   args,
+			Recv:   x.Recv,
+			Symbol: x.Symbol,
+			typ:    def.Result,
+		}
+	default:
+		panic(fmt.Sprintf("unexpected chain %T expression", x))
+	}
+}
+
 func (t *Typer) convertSymCall(c *context, exp *ast.SymCall) Exp {
 	name := exp.Name
 	pin := exp.Pin
@@ -837,6 +904,66 @@ func (t *Typer) convertSymExp(c *context, exp *ast.SymExp) Exp {
 		}
 	default:
 		t.report(pin, 0, fmt.Sprintf("symbol \"%s\" cannot be used as operand or expression", name))
+		return t.makeInvExp(pin)
+	}
+}
+
+func (t *Typer) convertSlice(c *context, s *ast.Slice) Exp {
+	pin := s.Pin
+
+	exp := t.convertChain(c, &s.Chain)
+	typ := exp.Type()
+
+	var a Exp
+	if s.A != nil {
+		a = t.convertExp(c, s.A)
+		at := a.Type()
+		switch at.Kind {
+		case typk.Invalid:
+			// already reported earlier
+		case typk.Integer:
+			// continue execution
+		default:
+			t.report(a.Pin(), 0, fmt.Sprintf("cannot use %s expression as index", at))
+		}
+	}
+
+	var b Exp
+	if s.B != nil {
+		b = t.convertExp(c, s.B)
+		bt := b.Type()
+		switch bt.Kind {
+		case typk.Invalid:
+			// already reported earlier
+		case typk.Integer:
+			// continue execution
+		default:
+			t.report(b.Pin(), 0, fmt.Sprintf("cannot use %s expression as index", bt))
+		}
+	}
+
+	switch typ.Kind {
+	case typk.Array:
+		return &SliceArray{
+			A:   a,
+			B:   b,
+			Exp: exp,
+			pin: pin,
+			typ: t.common.Types.getSpan(typ.Def.(*Array).Type),
+		}
+	case typk.Span:
+		return &SliceSpan{
+			A:   a,
+			B:   b,
+			Exp: exp,
+			pin: pin,
+			typ: typ,
+		}
+	case typk.Invalid:
+		// already reported earlier
+		return t.makeInvExp(pin)
+	default:
+		t.report(pin, 0, fmt.Sprintf("cannot slice into %s expression", typ))
 		return t.makeInvExp(pin)
 	}
 }
@@ -979,7 +1106,7 @@ func (t *Typer) applyDerefIndex(c *context, exp Exp, x *ast.DerefIndex) Exp {
 	}
 
 	if xtyp.IsStaticInteger() {
-		n := exp.(*Integer)
+		n := index.(*Integer)
 		if n.Negative() {
 			t.report(index.Pin(), 0, fmt.Sprintf("negative number (= %s) used as index", n))
 			index = t.makeInvExp(index.Pin())
