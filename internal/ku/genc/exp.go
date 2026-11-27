@@ -44,6 +44,8 @@ func (g *genbuf) exp(exp stg.Exp) {
 		g.cast(e)
 	case *stg.FunCall:
 		g.funcall(e.Symbol, e.Args)
+	case *stg.MethodCall:
+		g.metcall(e)
 	case *stg.BinExp:
 		g.binExp(e)
 	case *stg.SpanNum:
@@ -68,9 +70,18 @@ func (g *genbuf) exp(exp stg.Exp) {
 		g.makespan(e)
 	case *stg.SliceArray:
 		g.slicearray(e)
+	case *stg.SliceSpan:
+		g.slicespan(e)
+	case *stg.NilSpan:
+		g.nilspan(e)
 	default:
 		panic(fmt.Sprintf("unexpected %T expression", e))
 	}
+}
+
+func (g *genbuf) nilspan(exp *stg.NilSpan) {
+	g.puts(g.getMakeSpanFunName(exp.Type()))
+	g.puts("(nil, 0)")
 }
 
 func (g *genbuf) slicearray(exp *stg.SliceArray) {
@@ -84,6 +95,31 @@ func (g *genbuf) slicearray(exp *stg.SliceArray) {
 	}
 	g.puts(", ")
 	g.exp(exp.B)
+	if exp.A != nil {
+		g.puts(" - ")
+		g.exp(exp.A)
+	}
+	g.putb(')')
+}
+
+func (g *genbuf) slicespan(exp *stg.SliceSpan) {
+	g.puts(g.getMakeSpanFunName(exp.Type()))
+	g.putb('(')
+	g.exp(exp.Exp)
+	g.puts(".ptr")
+	if exp.A != nil {
+		g.puts(" + ")
+		g.exp(exp.A)
+	}
+	g.puts(", ")
+	if exp.B != nil {
+		g.exp(exp.B)
+	} else {
+		// TODO: this hack can have side effects
+		// should move to temporary variable instead
+		g.exp(exp.Exp)
+		g.puts(".num")
+	}
 	if exp.A != nil {
 		g.puts(" - ")
 		g.exp(exp.A)
@@ -147,6 +183,17 @@ func (g *genbuf) binExp(exp *stg.BinExp) {
 	} else {
 		g.exp(exp.B)
 	}
+}
+
+func (g *genbuf) metcall(m *stg.MethodCall) {
+	g.puts(g.getName(m.Symbol))
+	g.putb('(')
+	g.exp(m.Recv)
+	for _, arg := range m.Args {
+		g.puts(", ")
+		g.exp(arg)
+	}
+	g.putb(')')
 }
 
 func (g *genbuf) funcall(s *stg.Symbol, args []stg.Exp) {

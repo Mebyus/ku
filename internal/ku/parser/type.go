@@ -56,6 +56,11 @@ func (p *Parser) TypeSpec() (ast.TypeSpec, ss) {
 		p.advance() // skip "[*]"
 		typ, s := p.TypeSpec()
 		return &ast.ArrayPointer{Pin: pin, Type: typ}, s
+	case token.ArrayRef:
+		pin := p.peek.Pin
+		p.advance() // skip "[&]"
+		typ, s := p.TypeSpec()
+		return &ast.ArrayRef{Pin: pin, Type: typ}, s
 	case token.LeftSquare:
 		switch p.next.Kind {
 		case token.RightSquare:

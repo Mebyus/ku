@@ -160,7 +160,7 @@ var ktext = [...]string{
 	// PairSquare:     "[]",
 	// AutoLen:        "[_]",
 	ArrayPointer: "[*]",
-	// ArrayRef:       "[&]",
+	ArrayRef:     "[&]",
 	// CapBuf:         "[^]",
 
 	// Compiler/build directives

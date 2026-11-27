@@ -421,6 +421,17 @@ func (lx *Lexer) other(tok *token.Token) {
 			tok.Kind = token.LeftSquare
 			return
 		}
+		if lx.next() == '&' {
+			lx.advance() // skip "["
+			if lx.next() == ']' {
+				lx.advance() // skip "&"
+				lx.advance() // skip "]"
+				tok.Kind = token.ArrayRef
+				return
+			}
+			tok.Kind = token.LeftSquare
+			return
+		}
 
 		lx.emitOneByteToken(tok, token.LeftSquare)
 	case ']':

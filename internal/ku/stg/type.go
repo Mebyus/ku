@@ -133,6 +133,8 @@ func (t *Typer) LookupType(s *Scope, spec ast.TypeSpec) *Type {
 		return t.lookupRef(s, p)
 	case *ast.ArrayPointer:
 		return t.lookupArrayPointer(s, p)
+	case *ast.ArrayRef:
+		return t.lookupArrayRef(s, p)
 	case *ast.Array:
 		return t.lookupArray(s, p)
 	case *ast.Struct:
@@ -186,6 +188,15 @@ func (t *Typer) lookupArrayPointer(s *Scope, p *ast.ArrayPointer) *Type {
 	}
 
 	return t.common.Types.getArrayPointer(typ)
+}
+
+func (t *Typer) lookupArrayRef(s *Scope, p *ast.ArrayRef) *Type {
+	typ := t.LookupType(s, p.Type)
+	if typ.IsInvalid() {
+		return typ
+	}
+
+	return t.common.Types.getArrayRef(typ)
 }
 
 func (t *Typer) lookupArray(s *Scope, a *ast.Array) *Type {

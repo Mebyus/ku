@@ -53,4 +53,6 @@ fun (&Fixbuf) putb(x: u8) {
     p := cast([&]u8, tail.ptr);
     p.[0] = x;
     g.num += 1;
+
+    _ = p;
 }

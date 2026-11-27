@@ -46,3 +46,24 @@ func (p *ArrayPointer) Format(buf *fbuf.Buffer) {
 	buf.Puts("[*]")
 	p.Type.Format(buf)
 }
+
+// ArrayRef represents array reference type specifier.
+//
+// Formal definition:
+//
+//	ArrayRef -> "[*]" TypeSpec
+type ArrayRef struct {
+	spec
+
+	// Type to which array pointer refers to.
+	Type TypeSpec
+
+	Pin sx.Pin
+}
+
+var _ TypeSpec = &ArrayRef{}
+
+func (r *ArrayRef) Format(buf *fbuf.Buffer) {
+	buf.Puts("[&]")
+	r.Type.Format(buf)
+}

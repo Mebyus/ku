@@ -33,7 +33,7 @@ func (g *genbuf) newTypeName(t *stg.Type) string {
 	}
 
 	switch t.Kind {
-	case typk.Ref, typk.ArrayPointer:
+	case typk.Ref, typk.ArrayPointer, typk.ArrayRef:
 		return g.getTypeName(t.Def.(*stg.Ref).Type) + "*"
 	case typk.Span:
 		return "s_" + g.getTypeName(t.Def.(*stg.Span).Type)

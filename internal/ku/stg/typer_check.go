@@ -27,6 +27,12 @@ func (t *Typer) checkCast(target *Type, exp Exp) {
 		return
 	}
 
+	if target.Kind == typk.ArrayRef && typ.Kind == typk.ArrayPointer {
+		if target.Def.(*Ref).Type == typ.Def.(*Ref).Type {
+			return
+		}
+	}
+
 	t.report(exp.Pin(), 0, fmt.Sprintf("cannot cast from %s to %s", typ, target))
 }
 

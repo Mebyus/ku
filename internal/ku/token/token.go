@@ -144,6 +144,7 @@ const (
 
 	SliceAll     // [:]
 	ArrayPointer // [*]
+	ArrayRef     // [&]
 
 	HashSquare // #[
 
