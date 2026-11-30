@@ -61,6 +61,8 @@ func (p *Parser) TypeSpec() (ast.TypeSpec, ss) {
 		p.advance() // skip "[&]"
 		typ, s := p.TypeSpec()
 		return &ast.ArrayRef{Pin: pin, Type: typ}, s
+	case token.LeftParen:
+		return p.tuple()
 	case token.LeftSquare:
 		switch p.next.Kind {
 		case token.RightSquare:
@@ -71,6 +73,49 @@ func (p *Parser) TypeSpec() (ast.TypeSpec, ss) {
 	}
 
 	return p.syncTypeSpec(p.peek.Pin, fmt.Sprintf("expected type specifier, found %s token instead", &p.peek))
+}
+
+func (p *Parser) tuple() (ast.TypeSpec, ss) {
+	pin := p.peek.Pin
+	p.advance() // skip "("
+
+	t := ast.Tuple{Pin: pin}
+	for {
+		if p.peek.Kind == token.RightParen {
+			p.advance() // skip ")"
+			if p.peek.Kind == token.RightParen {
+				p.report(p.peek.Pin, 0, "unmatched closing \")\" after tuple")
+				p.advance() // skip ")"
+			}
+			return &t, 0
+		}
+
+		if p.peek.Kind == token.Comma {
+			p.report(p.peek.Pin, 0, "missing type specifier before \",\"")
+			p.advance() // skip ","
+			continue
+		}
+
+		typ, s := p.TypeSpec()
+		if s != 0 {
+			return &t, s
+		}
+		t.Types = append(t.Types, typ)
+
+		switch p.peek.Kind {
+		case token.Comma:
+			p.advance() // skip ","
+		case token.RightParen:
+			// will be skipped at next iteration
+		case token.LeftCurly, token.Semicolon, token.Fun, token.Type, token.Var:
+			p.report(p.peek.Pin, 0, "missing closing \")\" in tuple type specifier")
+			return &t, 0
+		default:
+			// probably next type specifier without
+			// missing "," that should have come before it
+			p.report(p.peek.Pin, 0, fmt.Sprintf("expected \",\" before next type specifier, found %s token instead", &p.peek))
+		}
+	}
 }
 
 func (p *Parser) typeSpan() (ast.TypeSpec, ss) {

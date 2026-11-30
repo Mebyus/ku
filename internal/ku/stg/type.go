@@ -1,8 +1,10 @@
 package stg
 
 import (
+	"encoding/binary"
 	"fmt"
 	"strings"
+	"unsafe"
 
 	"github.com/mebyus/ku/internal/ku/ast"
 	"github.com/mebyus/ku/internal/ku/enums/symk"
@@ -135,6 +137,8 @@ func (t *Typer) LookupType(s *Scope, spec ast.TypeSpec) *Type {
 		return t.lookupArrayPointer(s, p)
 	case *ast.ArrayRef:
 		return t.lookupArrayRef(s, p)
+	case *ast.Tuple:
+		return t.lookupTuple(s, p)
 	case *ast.Array:
 		return t.lookupArray(s, p)
 	case *ast.Struct:
@@ -216,16 +220,32 @@ func (t *Typer) lookupArray(s *Scope, a *ast.Array) *Type {
 		return t.common.Types.Invalid
 	}
 	if num == 0 {
-		panic("stub: array of zero size")
+		t.report(exp.Pin(), 0, "arrays with zero elements are not allowed")
+		return t.common.Types.Known.Void
 	}
 
 	return t.common.Types.getArray(typ, num)
 }
 
+func (t *Typer) lookupTuple(s *Scope, p *ast.Tuple) *Type {
+	if len(p.Types) == 0 {
+		return t.common.Types.Known.Void
+	}
+	if len(p.Types) == 1 {
+		return t.LookupType(s, p.Types[0])
+	}
+
+	types := make([]*Type, 0, len(p.Types))
+	for _, spec := range p.Types {
+		typ := t.LookupType(s, spec)
+		types = append(types, typ)
+	}
+	return t.common.Types.getTuple(types)
+}
+
 func (t *Typer) lookupStruct(s *Scope, p *ast.Struct) *Type {
 	if len(p.Fields) == 0 {
-		// TODO: return void type
-		panic("TODO")
+		return t.common.Types.Known.Void
 	}
 
 	key, fields := t.lookupFields(s, p.Fields)
@@ -292,12 +312,8 @@ func asArrayNum(exp Exp) (uint, string) {
 	}
 
 	n := exp.(*Integer)
-	if n.Val == 0 {
-		return 0, ""
-	}
-
-	if n.Neg {
-		return 0, fmt.Sprintf("negative number (-%d) of array elements", n.Val)
+	if n.Negative() {
+		return 0, fmt.Sprintf("negative number (%s) of array elements", n)
 	}
 
 	return uint(n.Val), ""
@@ -328,6 +344,8 @@ type TypeIndex struct {
 	// names (including field order).
 	Structs map[ /* joined field names */ string][]*Type
 
+	Tuples map[ /* binary encoded string of all types inside tuple */ string]*Type
+
 	Invalid *Type
 
 	ArchPointerSize uint32
@@ -343,6 +361,7 @@ func (x *TypeIndex) init(archPointerSize uint32) {
 
 	x.Refs = make(map[*Type]*Type)
 	x.Spans = make(map[*Type]*Type)
+	x.Tuples = make(map[string]*Type)
 	x.Arrays = make(map[Array]*Type)
 	x.Structs = make(map[string][]*Type)
 	x.ArrayRefs = make(map[*Type]*Type)
@@ -404,8 +423,8 @@ func (t *StaticTypes) init() {
 //
 // Mostly used as shorthand access to types which compiler should be aware of.
 type KnownTypes struct {
-	// void, empty struct, zero size array
-	// Void *Type
+	// void, empty struct
+	Void *Type
 
 	// *void
 	// VoidPointer *Type
@@ -432,6 +451,11 @@ type KnownTypes struct {
 }
 
 func (t *KnownTypes) init(archPointerSize uint32) {
+	t.Void = &Type{
+		Flags: TypeBuiltin,
+		Kind:  typk.Void,
+	}
+
 	t.Int = &Type{
 		Size:  archPointerSize,
 		Align: archPointerSize,
@@ -578,4 +602,43 @@ func (x *TypeIndex) getArray(elem *Type, num uint) *Type {
 	}
 	x.Arrays[a] = typ
 	return typ
+}
+
+func (x *TypeIndex) getTuple(types []*Type) *Type {
+	key := encodeTypesAsKey(types)
+	typ, ok := x.Tuples[key]
+	if ok {
+		return typ
+	}
+
+	fields := make([]Field, 0, len(types))
+	for _, t := range types {
+		fields = append(fields, Field{Type: t})
+	}
+	typ = &Type{
+		// TODO: calculate size
+		Def:  &Struct{Fields: fields},
+		Kind: typk.Tuple,
+	}
+	x.Tuples[key] = typ
+	return typ
+}
+
+// HACK: this function produces a non-utf8 string which is essentially a slice of
+// binary encoded pointer values of each *Type in list.
+//
+// We use this hack to uniquely identify tuple types with map[string]*Type.
+func encodeTypesAsKey(list []*Type) string {
+	var buf strings.Builder
+	buf.Grow(8 * len(list))
+
+	for _, t := range list {
+		p := uint64(uintptr(unsafe.Pointer(t)))
+
+		var b [8]byte
+		binary.LittleEndian.PutUint64(b[:], p)
+		buf.Write(b[:])
+	}
+
+	return buf.String()
 }

@@ -138,7 +138,7 @@ const (
 
 	// Union
 
-	// Tuple
+	Tuple
 
 	// Map
 )
